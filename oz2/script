@@ -1,0 +1,25 @@
+/**
+ * @param {string} reportId
+ * @param {string} jsonString  JSON 문자열 (객체를 넘기면 자동으로 stringify)
+ */
+function openDirect(reportId, jsonString, opt) {
+  opt = opt || {};
+  var ozr = PATHS[reportId] || opt.ozrPath;
+  if (!ozr) { throw new Error('ozr 경로를 알 수 없습니다: ' + reportId); }
+
+  var json = (typeof jsonString === 'string') ? jsonString : JSON.stringify(jsonString);
+  try { JSON.parse(json); }                       // 형식 검증 (빠른 실패)
+  catch (e) { throw new Error('JSON 형식 오류: ' + e.message); }
+
+  var win = window.open('/report/viewer-direct.html', 'ozWin_' + (++seq),
+    'width=' + (opt.width || 1000) + ',height=' + (opt.height || 800) + ',resizable=yes,scrollbars=yes');
+  if (!win) { alert('팝업이 차단되었습니다.'); return; }
+
+  function onMsg(e) {
+    if (e.source !== win || e.origin !== location.origin ||
+        !e.data || e.data.type !== 'OZ_READY') return;
+    window.removeEventListener('message', onMsg);
+    win.postMessage({ type: 'OZ_PAYLOAD', ozr: ozr, json: json }, location.origin);
+  }
+  window.addEventListener('message', onMsg);
+}
