@@ -1,64 +1,627 @@
-<insert id="mergeModelOorgBatch" parameterType="map">
-  /* apiSapmdModel.mergeModelOorgBatch : IF 플랜트 -> item_oorg 페이지 단위 머지 */
-  MERGE INTO item_oorg A
-  USING (
-    SELECT DISTINCT ON (t.item_cd, t.oorg_cd) t.*
-      FROM (
-        SELECT pl.matnr                                                AS item_cd,
-               o.oorg_cd,
-               pl.werks                                                AS plant_cd,
-               CASE WHEN pl.lvorm = 'X' THEN 'Y' ELSE 'N' END          AS del_yn,
-               CASE WHEN pl.mmsta = 'DA' THEN 'P' ELSE pl.mmsta END    AS plant_mat_status,
-               pl.mmstd, pl.zzmtarp, pl.zzprflg,
-               pl.zzregdt, pl.zzregtm, pl.zzregus,
-               pl.zzlamdt, pl.zzlamtm, pl.zzlamus,
-               pl.itark, pl.if_doc_id
-          FROM IF_D4MDZ0100_MATLPLNT pl
-          JOIN LOGIC_ORG l
-            ON l.ten_id = pl.ten_id
-           AND l.org_cd = pl.werks
-           AND l.use_yn = 'Y'
-           AND l.sts   != 'D'
-          JOIN OORG o
-            ON o.ten_id       = l.ten_id
-           AND o.logic_org_cd = l.logic_org_cd
-           AND o.ounit_cd     = 'IO'
-           AND o.sts         != 'D'
-         WHERE pl.ten_id = #{g.tenant}
-           AND pl.matnr IN (SELECT matnr FROM (<include refid="matlPage"/>) m)
-      ) t
-     ORDER BY t.item_cd, t.oorg_cd, t.if_doc_id DESC
-  ) B
-  ON (A.ten_id = #{g.tenant} AND A.oorg_cd = B.oorg_cd AND A.item_cd = B.item_cd)
-  WHEN MATCHED THEN
-    UPDATE SET
-       modr_id          = 'MDZ'
-      ,mod_dttm         = #{g.now}
-      ,sts              = 'U'
-      ,del_yn           = B.del_yn
-      ,plant_cd         = B.plant_cd
-      ,plant_mat_status = COALESCE(B.plant_mat_status, A.plant_mat_status)
-      ,mmstd            = COALESCE(B.mmstd,   A.mmstd)
-      ,zzmtarp          = COALESCE(B.zzmtarp, A.zzmtarp)
-      ,zzprflg          = COALESCE(B.zzprflg, A.zzprflg)
-      ,zzregdt          = COALESCE(B.zzregdt, A.zzregdt)
-      ,zzregtm          = COALESCE(B.zzregtm, A.zzregtm)
-      ,zzregus          = COALESCE(B.zzregus, A.zzregus)
-      ,zzlamdt          = COALESCE(B.zzlamdt, A.zzlamdt)
-      ,zzlamtm          = COALESCE(B.zzlamtm, A.zzlamtm)
-      ,zzlamus          = COALESCE(B.zzlamus, A.zzlamus)
-      ,itark            = COALESCE(B.itark,   A.itark)
-      ,tax_plt_cls      = (SELECT i.tax_cls FROM item i
-                            WHERE i.ten_id = #{g.tenant} AND i.item_cd = B.item_cd)
-  WHEN NOT MATCHED THEN
-    INSERT (ten_id, oorg_cd, item_cd, del_yn, plant_cd, plant_mat_status,
-            mmstd, zzmtarp, zzprflg, zzregdt, zzregtm, zzregus,
-            zzlamdt, zzlamtm, zzlamus, itark, tax_plt_cls,
-            sts, regr_id, reg_dttm)
-    VALUES (#{g.tenant}, B.oorg_cd, B.item_cd, B.del_yn, B.plant_cd, B.plant_mat_status,
-            B.mmstd, B.zzmtarp, B.zzprflg, B.zzregdt, B.zzregtm, B.zzregus,
-            B.zzlamdt, B.zzlamtm, B.zzlamus, B.itark,
-            (SELECT i.tax_cls FROM item i
-              WHERE i.ten_id = #{g.tenant} AND i.item_cd = B.item_cd),
-            'C', 'MDZ', #{g.now})
-  </insert>
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+		"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="apiSapmdEquip">
+
+	<!-- 	D4_MDZ_0300 MATL 테이블 저장-->
+	<insert id="insertIF_D4MDZ0300_MATL" parameterType="map">
+	/*	apiSapmdEquip.insertIF_D4MDZ0300_MATL :  D4_MDZ_0300 MATL 테이블 저장	*/
+		INSERT INTO if_d4mdz0300_matl(
+			 ten_id
+			,IF_DOC_ID
+			,matnr
+			,mbrsh
+			,mtart
+			,lvorm
+			,meins
+			,matkl
+			,bismt
+			,spart
+			,labor
+			,prdha
+			,mstae
+			,mstde
+			,brgew
+			,gewei
+			,laeng
+			,breit
+			,hoehe
+			,meabm
+			,ntgew
+			,volum
+			,voleh
+			,groes
+			,ean11
+			,numtp
+			,magrv
+			,vhart
+			,zzmmtyp
+			,zzname
+			,zzspec
+			,zzdesc
+			,zzregdt
+			,zzregtm
+			,zzregus
+			,zzappdt
+			,zzapptm
+			,zzappus
+			,zzlamdt
+			,zzlamtm
+			,zzlamus
+			,zzprflg
+			,kzumw
+			,ihivi
+			,iloos
+			,zeinr
+            ,mtpos_mara
+            ,normt
+            ,wrkst
+            ,profl
+            ,kzkfg
+            ,ZZDATUV_M
+            ,ZZVALTO
+            ,ZZLKMAT
+            ,BSTME
+            ,zztaklv
+            ,ZZEHSYN
+            ,MFRNR
+            ,MFRPN
+            ,ZZMDLNR
+			,regr_id
+			,reg_dttm
+			,modr_id
+			,mod_dttm
+		)
+		VALUES(
+			#{g.tenant},
+			#{p.if_doc_id},
+			#{p.matnr},
+			#{p.mbrsh},
+			#{p.mtart},
+			#{p.lvorm},
+			#{p.meins},
+			#{p.matkl},
+			#{p.bismt},
+			#{p.spart},
+			#{p.labor},
+			#{p.prdha},
+			#{p.mstae},
+			#{p.mstde},
+			#{p.brgew},
+			#{p.gewei},
+			#{p.laeng},
+			#{p.breit},
+			#{p.hoehe},
+			#{p.meabm},
+			#{p.ntgew},
+			#{p.volum},
+			#{p.voleh},
+			#{p.groes},
+			#{p.ean11},
+			#{p.numtp},
+			#{p.magrv},
+			#{p.vhart},
+			#{p.zzmmtyp},
+			#{p.zzname},
+			#{p.zzspec},
+			#{p.zzdesc},
+			#{p.zzregdt},
+			#{p.zzregtm},
+			#{p.zzregus},
+			#{p.zzappdt},
+			#{p.zzapptm},
+			#{p.zzappus},
+			#{p.zzlamdt},
+			#{p.zzlamtm},
+			#{p.zzlamus},
+			#{p.zzprflg},
+			#{p.kzumw},
+			#{p.ihivi},
+			#{p.iloos},
+			#{p.zeinr},
+			#{p.mtpos_mara},
+			#{p.normt},
+			#{p.wrkst},
+			#{p.profl},
+			#{p.kzkfg},
+			#{p.zzdatuvM},
+            #{p.zzvalto},
+            #{p.zzlkmat},
+            #{p.bstme},
+            #{p.zztaklv},
+            #{p.zzehsyn},
+            #{p.mfrnr},
+            #{p.mfrpn},
+            #{p.zzmdlnr},
+			'IF',
+			#{g.now},
+			'IF',
+			#{g.now}
+		)
+	</insert>
+	
+	<!-- 	D4_MDZ_0300 MATL의 CHARASGN 테이블 저장-->
+	<insert id="insertIF_D4MDZ0300_MATLCHARASGN" parameterType="map">
+	/*	apiSapmdEquip.insertIF_D4MDZ0300_MATLCHARASGN :  D4_MDZ_0300 MATL의 CHARASGN 테이블 저장	*/
+		INSERT INTO IF_D4MDZ0300_MATLCHARASGN(
+			 ten_id
+			,if_doc_id
+			,matnr
+			,CLASS
+			,KLART
+			,ATNAM
+			,ATWRT
+			,ATFLV
+			,ATAWE
+			,ATFLB
+			,ATAW1
+			,regr_id
+			,reg_dttm
+			,modr_id
+			,mod_dttm
+		)
+		VALUES(
+			#{g.tenant},
+			#{p.if_doc_id},
+			#{p.matnr},
+			#{p.class0},
+			#{p.klart},
+			#{p.atnam},
+			#{p.atwrt},
+			#{p.atflv},
+			#{p.atawe},
+			#{p.atflb},
+			#{p.ataw1},
+			'IF',
+			#{g.now},
+			'IF',
+			#{g.now}
+		)
+	</insert>
+		
+	<!-- 	D4_MDZ_0300 MATL의 CLASSASGN 테이블 저장-->
+	<insert id="insertIF_D4MDZ0300_MATLCLASSASGN" parameterType="map">
+	/*	apiSapmdEquip.insertIF_D4MDZ0300_MATLCLASSASGN :  D4_MDZ_0300 MATL의 CLASSASGN 테이블 저장	*/
+		INSERT INTO IF_D4MDZ0300_MATLCLASSASGN(
+			 ten_id
+			,if_doc_id
+			,matnr
+			,CLASS
+			,KLART
+			,regr_id
+			,reg_dttm
+			,modr_id
+			,mod_dttm
+		)
+		VALUES(
+			#{g.tenant},
+			#{p.if_doc_id},
+			#{p.matnr},
+			#{p.class0},
+			#{p.klart},
+			'IF',
+			#{g.now},
+			'IF',
+			#{g.now}
+		)
+	</insert>
+	
+	<!-- 	D4_MDZ_0300 MATL의 DESC 테이블 저장-->
+	<insert id="insertIF_D4MDZ0300_MATLDESC" parameterType="map">
+	/*	apiSapmdEquip.insertIF_D4MDZ0300_MATLDESC :  D4_MDZ_0300 MATL의 DESC 테이블 저장	*/
+		INSERT INTO IF_D4MDZ0300_MATLDESC(
+			 ten_id
+			,if_doc_id
+			,matnr
+			,SPRAS
+			,MAKTX
+			,regr_id
+			,reg_dttm
+			,modr_id
+			,mod_dttm
+		)
+		VALUES(
+			#{g.tenant},
+			#{p.if_doc_id},
+			#{p.matnr},
+			#{p.spras},
+			#{p.maktx},
+			'IF',
+			#{g.now},
+			'IF',
+			#{g.now}
+		)
+	</insert>
+		
+	<!-- 	D4_MDZ_0300 MATL의 PLNT 테이블 저장-->
+	<insert id="insertIF_D4MDZ0300_MATLPLNT" parameterType="map">
+	/*	apiSapmdEquip.insertIF_D4MDZ0300_MATLPLNT :  D4_MDZ_0300 MATL의 PLNT 테이블 저장	*/
+		INSERT INTO IF_D4MDZ0300_MATLPLNT(
+			 ten_id
+			,if_doc_id
+			,matnr
+			,WERKS
+			,MMSTA
+			,MMSTD
+			,ZZMTARP
+			,ZZPRFLG
+			,ZZREGDT
+			,ZZREGTM
+			,ZZREGUS
+			,ZZLAMDT
+			,ZZLAMTM
+			,ZZLAMUS
+			,ITARK
+			,LVORM
+			,EKGRP
+			,PLIFZ
+			,ZZEHSBY
+			,ZZEHSDT
+			,ZZEHSRS
+			,ZZTRECD
+			,STAWN
+			,regr_id
+			,reg_dttm
+			,modr_id
+			,mod_dttm
+		)
+		VALUES(
+			#{g.tenant},
+			#{p.if_doc_id},
+			#{p.matnr},
+			#{p.werks},
+			#{p.mmsta},
+			#{p.mmstd},
+			#{p.zzmtarp},
+			#{p.zzprflg},
+			#{p.zzregdt},
+			#{p.zzregtm},
+			#{p.zzregus},
+			#{p.zzlamdt},
+			#{p.zzlamtm},
+			#{p.zzlamus},
+			#{p.itark},
+			#{p.lvorm},
+			#{p.ekgrp},
+			#{p.plifz},
+			#{p.zzehsby},
+			#{p.zzehsdt},
+			#{p.zzehsrs},
+			#{p.zztrecd},
+			#{p.stawn},
+			'if',
+			#{g.now},
+			'IF',
+			#{g.now}
+		)
+	</insert>
+			
+	<!-- 	D4_MDZ_0300 MATL의 UNIT 테이블 저장-->
+	<insert id="insertIF_D4MDZ0300_MATLUNIT" parameterType="map">
+	/*	apiSapmdEquip.insertIF_D4MDZ0300_MATLUNIT :  D4_MDZ_0300 MATL의 UNIT 테이블 저장	*/
+		INSERT INTO IF_D4MDZ0300_MATLUNIT(
+			 ten_id
+			,if_doc_id
+			,matnr
+			,MEINH
+			,UMREZ
+			,UMREN
+			,LAENG
+			,BREIT
+			,HOEHE
+			,MEABM
+			,VOLUM
+			,VOLEH
+			,BRGEW
+			,GEWEI
+			,regr_id
+			,reg_dttm
+			,modr_id
+			,mod_dttm
+		)
+		VALUES(
+			#{g.tenant},
+			#{p.if_doc_id},
+			#{p.matnr},
+			#{p.meinh},
+			#{p.umrez},
+			#{p.umren},
+			#{p.laeng},
+			#{p.breit},
+			#{p.hoehe},
+			#{p.meabm},
+			#{p.volum},
+			#{p.voleh},
+			#{p.brgew},
+			#{p.gewei},
+			'IF',
+			#{g.now},
+			'IF',
+			#{g.now}
+		)
+	</insert>
+				
+	<!-- 	item([CMS] 품목 테이블) Merge로 저장 -->
+	<insert id="mergeEquip" parameterType="map">
+	/*	apiSapmdEquip.mergeEquip :  item([CMS] 품목 테이블) Merge로 저장	*/
+		MERGE INTO item A
+		USING (
+			SELECT  #{p.matnr}        AS matnr
+			) B
+		ON (
+			A.ten_id		= #{g.tenant}
+			AND A.item_cd 	= #{p.matnr}
+		)
+		WHEN MATCHED THEN
+			UPDATE SET
+				 item_nm		 	= #{p.maktx}
+				,item_simword  		= #{p.zzname}
+				,itemcat_lvl_1_cd	= SUBSTR(#{p.matkl}, 1 ,2)
+				,itemcat_lvl_2_cd	= SUBSTR(#{p.matkl}, 1 ,4)
+				,itemcat_lvl_3_cd	= SUBSTR(#{p.matkl}, 1 ,6)
+				,itemcat_lvl_4_cd	= SUBSTR(#{p.matkl}, 1 ,8)
+				,itemcat_cd       	= #{p.matkl}
+				,item_spec       	= #{p.zzdesc}
+				,uom_ccd      		= #{p.meins}
+				,USE_YN      		= 'Y'
+				,sts				= 'U'
+				,modr_id      		= 'MDZ'
+				,mod_dttm         	= #{g.now}
+				,GROSS_WEIGHT		= replace(#{p.brgew}, ',', '')::numeric
+				,WEIGHT_UNIT		= #{p.gewei}
+				,NET_WEIGHT			= replace(#{p.ntgew}, ',', '')::numeric
+				,VOLUME				= replace(#{p.volum}, ',', '')::numeric
+				,DEL_YN				= coalesce(#{p.lvorm}, 'N')
+				,LNGTH				= replace(#{p.laeng}, ',', '')::numeric
+				,WDTH				= replace(#{p.breit}, ',', '')::numeric
+				,HGHT				= replace(#{p.hoehe}, ',', '')::numeric
+				,LNGTH_UNIT			= #{p.meabm}
+				,EAN_CD				= #{p.ean11}
+				,MAT_TYP			= #{p.mtart}
+				,VOL_UNIT			= #{p.voleh}
+				,LABOR				= #{p.labor}
+				,MD_PT_CLS			= 'E'
+				,SERIAL_YN			= #{p.serial_yn}
+		WHEN NOT MATCHED THEN
+		INSERT
+		( 	 ten_id
+			,item_cd
+			,item_nm		
+			,item_simword 
+			,itemcat_lvl_1_cd    
+			,itemcat_lvl_2_cd    
+			,itemcat_lvl_3_cd    
+			,itemcat_lvl_4_cd    
+			,itemcat_cd    
+			,item_spec       	
+			,uom_ccd      	
+			,rep_item_cd_yn
+			,use_yn      	
+			,regr_id      	
+			,reg_dttm
+			,modr_id      	
+			,mod_dttm       
+			,GROSS_WEIGHT	
+			,WEIGHT_UNIT	
+			,NET_WEIGHT	
+			,VOLUME		
+			,DEL_YN		
+			,LNGTH		
+			,WDTH			
+			,HGHT			
+			,LNGTH_UNIT	
+			,EAN_CD		
+			,MAT_TYP		
+			,VOL_UNIT		
+			,LABOR		
+			,MD_PT_CLS	
+			,SERIAL_YN	
+		)
+		VALUES
+		( 	 #{g.tenant}
+			,#{p.matnr}
+			,#{p.maktx}                     
+			,#{p.zzname}                    
+			,SUBSTR(#{p.matkl}, 1 ,2)
+			,SUBSTR(#{p.matkl}, 1 ,4)
+			,SUBSTR(#{p.matkl}, 1 ,6)
+			,SUBSTR(#{p.matkl}, 1 ,8)
+			,#{p.matkl}                     
+			,#{p.zzdesc}                    
+			,#{p.meins}    
+			,'N'                  
+			,'Y'                                
+			,'MDZ'                              
+			,#{g.now}
+			,'MDZ'                              
+			,#{g.now}
+			,replace(#{p.brgew}, ',', '')::numeric
+			,#{p.gewei}                     
+			,replace(#{p.ntgew}, ',', '')::numeric
+			,replace(#{p.volum}, ',', '')::numeric
+			,coalesce(#{p.lvorm}, 'N')           
+			,replace(#{p.laeng}, ',', '')::numeric
+			,replace(#{p.breit}, ',', '')::numeric
+			,replace(#{p.hoehe}, ',', '')::numeric
+			,#{p.meabm}                     
+			,#{p.ean11}                     
+			,#{p.mtart}                     
+			,#{p.voleh}                     
+			,#{p.labor}                     
+			,'E'                                
+			,#{p.serial_yn}                                
+		)
+	</insert>
+	
+	<sql id="equipPage">
+	  SELECT DISTINCT ON (matnr) *
+	    FROM (
+	      SELECT *
+	        FROM IF_D4MDZ0300_MATL
+	       WHERE TEN_ID = #{g.tenant}
+	         AND TO_CHAR(REG_DTTM, 'YYYYMMDD') BETWEEN #{p.from_dt} AND #{p.to_dt}
+	         <if test="p.lastKey != null">AND IF_DOC_ID > #{p.lastKey}</if>
+	       ORDER BY IF_DOC_ID
+	       LIMIT #{p.pageSize}
+	    ) t
+	   WHERE COALESCE(matnr, '') != ''
+	   ORDER BY matnr, if_doc_id DESC
+	</sql>
+	
+	<select id="selectEquipPageLastKey" parameterType="map" resultType="string">
+	  SELECT MAX(IF_DOC_ID) FROM (
+	    SELECT IF_DOC_ID FROM IF_D4MDZ0300_MATL
+	     WHERE TEN_ID = #{g.tenant}
+	       AND TO_CHAR(REG_DTTM, 'YYYYMMDD') BETWEEN #{p.from_dt} AND #{p.to_dt}
+	       <if test="p.lastKey != null">AND IF_DOC_ID > #{p.lastKey}</if>
+	     ORDER BY IF_DOC_ID
+	     LIMIT #{p.pageSize}
+	  ) t
+	</select>
+	
+	<insert id="mergeEquipBatch" parameterType="map">
+	  MERGE INTO item A
+	  USING (
+	    SELECT m.*,
+	           d.maktx,
+	           CASE WHEN EXISTS (
+	                SELECT 1 FROM IF_D4MDZ0300_MATLCHARASGN c
+	                 WHERE c.TEN_ID = m.ten_id AND c.matnr = m.matnr
+	                   AND ( (c.atnam = 'MCT00060' AND c.atwrt = 'M1')
+	                      OR (c.atnam = 'PCT00145' AND c.atwrt = 'P1')
+	                      OR (c.atnam = 'ECT00034' AND c.atwrt = 'E1') )
+	           ) THEN 'Y' ELSE 'N' END AS serial_yn
+	      FROM (<include refid="equipPage"/>) m
+	      LEFT JOIN LATERAL (
+	            SELECT maktx FROM IF_D4MDZ0300_MATLDESC
+	             WHERE TEN_ID = m.ten_id AND matnr = m.matnr
+	             ORDER BY spras DESC LIMIT 1) d ON true
+	     WHERE EXISTS (
+	            SELECT 1 FROM IF_D4MDZ0300_MATLPLNT p
+	             WHERE p.TEN_ID = m.ten_id AND p.matnr = m.matnr
+	               AND p.werks IN ('LYA0', 'VYA0'))
+	  ) B
+	  ON (A.ten_id = #{g.tenant} AND A.item_cd = B.matnr)
+	  WHEN MATCHED THEN
+	    UPDATE SET
+	         item_nm            = B.maktx
+	        ,item_simword       = B.zzname
+	        ,itemcat_lvl_1_cd   = SUBSTR(B.matkl, 1, 2)
+	        ,itemcat_lvl_2_cd   = SUBSTR(B.matkl, 1, 4)
+	        ,itemcat_lvl_3_cd   = SUBSTR(B.matkl, 1, 6)
+	        ,itemcat_lvl_4_cd   = SUBSTR(B.matkl, 1, 8)
+	        ,itemcat_cd         = B.matkl
+	        ,item_spec          = B.zzdesc
+	        ,uom_ccd            = B.meins
+	        ,use_yn             = 'Y'
+	        ,sts                = 'U'
+	        ,modr_id            = 'MDZ'
+	        ,mod_dttm           = #{g.now}
+	        ,gross_weight       = replace(B.brgew, ',', '')::numeric
+	        ,weight_unit        = B.gewei
+	        ,net_weight         = replace(B.ntgew, ',', '')::numeric
+	        ,volume             = replace(B.volum, ',', '')::numeric
+	        ,del_yn             = coalesce(B.lvorm, 'N')
+	        ,lngth              = replace(B.laeng, ',', '')::numeric
+	        ,wdth               = replace(B.breit, ',', '')::numeric
+	        ,hght               = replace(B.hoehe, ',', '')::numeric
+	        ,lngth_unit         = B.meabm
+	        ,ean_cd             = B.ean11
+	        ,mat_typ            = B.mtart
+	        ,vol_unit           = B.voleh
+	        ,labor              = B.labor
+	        ,md_pt_cls          = 'E'
+	        ,serial_yn          = B.serial_yn
+	  WHEN NOT MATCHED THEN
+	    INSERT (
+	    	ten_id
+		  , item_cd
+		  , item_nm
+		  , item_simword
+		  , itemcat_lvl_1_cd
+		  , itemcat_lvl_2_cd
+		  , itemcat_lvl_3_cd
+		  , itemcat_lvl_4_cd
+		  , itemcat_cd
+		  , item_spec
+		  , uom_ccd
+		  , rep_item_cd_yn
+		  , use_yn
+		  , regr_id
+		  , reg_dttm
+		  , modr_id
+		  , mod_dttm
+		  , gross_weight
+		  , weight_unit
+		  , net_weight
+		  , volume
+		  , del_yn
+		  , lngth
+		  , wdth
+		  , hght
+		  , lngth_unit
+		  , ean_cd
+		  , mat_typ
+		  , vol_unit
+		  , labor
+		  , md_pt_cls
+		  , serial_yn 
+	    ) VALUES ( 
+	    	#{g.tenant}
+	      , B.matnr
+	      , B.maktx
+	      , B.zzname
+	      , SUBSTR(B.matkl, 1, 2)
+	      , SUBSTR(B.matkl, 1, 4)
+	      , SUBSTR(B.matkl, 1, 6)
+	      , SUBSTR(B.matkl, 1, 8)
+	      , B.matkl
+	      , B.zzdesc
+	      , B.meins
+	      , 'N'
+	      , 'Y'
+	      , 'MDZ'
+	      , #{g.now}
+	      , 'MDZ'
+	      , #{g.now}
+	      , replace(B.brgew, ',', '')::numeric
+	      , B.gewei
+	      , replace(B.ntgew, ',', '')::numeric
+	      , replace(B.volum, ',', '')::numeric
+	      , coalesce(B.lvorm, 'N')
+	      , replace(B.laeng, ',', '')::numeric
+	      , replace(B.breit, ',', '')::numeric
+	      , replace(B.hoehe, ',', '')::numeric
+	      , B.meabm
+	      , B.ean11
+	      , B.mtart
+	      , B.voleh
+	      , B.labor
+	      , 'E'
+	      , B.serial_yn 0
+	    )
+	</insert>
+	
+	<insert id="mergeEquipOorgBatch" parameterType="map">
+	  MERGE INTO item_oorg A
+	  USING (
+	    SELECT i.item_cd
+	      FROM item i
+	     WHERE i.ten_id = #{g.tenant}
+	       AND i.md_pt_cls = 'E'
+	       AND TO_CHAR(REG_DTTM, 'YYYYMMDD') BETWEEN #{p.from_dt} AND #{p.to_dt}
+	  ) B
+	  ON (A.ten_id = #{g.tenant}
+	      AND A.oorg_cd = 'IOY1AO'
+	      AND A.item_cd = B.item_cd)
+	  WHEN MATCHED THEN
+	  	UPDATE SET
+	    	 modr_id            = 'MDZ'
+	        ,mod_dttm           = #{g.now}
+	  WHEN NOT MATCHED THEN
+	    INSERT (ten_id, oorg_cd, item_cd, item_ldtm, regr_id)
+	    VALUES (#{g.tenant}, 'IOY1AO', B.item_cd, 0, 'MDZ')
+	</insert>
+	
+</mapper>
