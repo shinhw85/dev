@@ -1,82 +1,58 @@
-if(matlMap.getPlnt() != null){
-					PLNT[] plntList = matlMap.getPlnt();
-	
-					for(int j = 0; j < plntList.length; j++){
-						map = new HashMap<String, Object>();//NOPMD 초기화 필요함.
-						
-						Map<String, Object> itemPltMap = new HashMap<String, Object>();
-						PLNT marcMap = plntList[j];
-						
-						LOG.info("itemPltMap item_cd : " + itemMap.get("matnr"));
-						itemPltMap.put("item_cd",         		itemMap.get("matnr"));    // 품목코드
-						
-						itemPltMap.put("plant_cd",        		marcMap.getWerks());    // 플랜트 코드(물류센터)
-//						itemPltMap.put("ld_time",         		marcMap.getPlifz());    // 리드타임
-						itemPltMap.put("del_yn",         		"X".equals(marcMap.getLvorm()) ? "Y" : "N");
-						itemPltMap.put("plant_mat_status",  	marcMap.getMmsta());    // 플랜트 상태
-						itemPltMap.put("regr_id",         		marcMap.getZzregus());    // 등록자아이디
-						itemPltMap.put("reg_dttm",         		makeDateTime(marcMap.getZzregdt(), marcMap.getZzregtm()));    // 등록일시
-						itemPltMap.put("modr_id",         		marcMap.getZzlamus());    // 수정자아이디
-						itemPltMap.put("mod_dttm",         		makeDateTime(marcMap.getZzlamdt(), marcMap.getZzlamtm()));    // 수정일시
-//						itemPltMap.put("purc_grp_cd",         	marcMap.getEkgrp());    // 구매그룹
-//						itemPltMap.put("zztrecd",         		marcMap.getZztrecd());
-						
-						itemPltMap.put("mtarp", marcMap.getZzmtarp()); //Plant Level Material Type
-						itemPltMap.put("zzprflg", marcMap.getZzprflg()); //Update Check Flag
-//						itemPltMap.put("stawn", marcMap.getStawn()); //Commodity Code(HS Code)
-						itemPltMap.put("mmstd", marcMap.getMmstd()); //Date from Which the Plant-Specific Material Status Is Valid
-						
-						itemPltMap.put("itark", marcMap.getItark());
-						
-						apiSapmdEquipStageRepository.mergeItemPlt(itemPltMap);
-						
-					}
-				}
+<insert id="mergeItemPltFromIf" parameterType="map">
+/* apiSapmdModel.mergeItemPltFromIf : IF_D4MDZ0100_MATLPLNT -> ESMMPLT 페이지 단위 머지 */
+  MERGE INTO ESMMPLT MPLT
+  USING (
+    SELECT d.item_cd, d.plant_cd,
+           CASE WHEN d.lvorm = 'X' THEN 'Y' ELSE 'N' END                  AS del_yn,
+           CASE WHEN d.mmsta = 'DA' THEN 'P' ELSE d.mmsta END             AS plant_mat_status,
+           d.zzregus                                                       AS regr_id,
+           TO_TIMESTAMP(NULLIF(d.zzregdt || d.zzregtm, ''), 'YYYYMMDDHH24MISS')::timestamp AS reg_dttm,
+           d.zzlamus                                                       AS modr_id,
+           TO_TIMESTAMP(NULLIF(d.zzlamdt || d.zzlamtm, ''), 'YYYYMMDDHH24MISS')::timestamp AS mod_dttm,
+           d.zzmtarp AS mtarp, d.zzprflg, d.mmstd, d.itark,
+           (SELECT TAX_CLS FROM item WHERE ITEM_CD = d.item_cd_raw)        AS tax_plt_cls,
+           (SELECT OORG_CD FROM OORG
+             WHERE OUNIT_CD = 'IO' AND ORG_TYP_CD = 'PLANT'
+               AND LOGIC_ORG_CD = d.plant_cd)                              AS oorg_cd
+    FROM (
+      SELECT DISTINCT ON (t.item_cd, t.plant_cd) t.*
+      FROM (
+        SELECT CASE WHEN LENGTH(matnr) > 12 THEN SUBSTR(matnr, 9) ELSE matnr END AS item_cd,
+               matnr AS item_cd_raw, werks AS plant_cd,
+               lvorm, mmsta, mmstd, zzmtarp, zzprflg,
+               zzregdt, zzregtm, zzregus, zzlamdt, zzlamtm, zzlamus, itark, if_doc_id
+          FROM IF_D4MDZ0100_MATLPLNT
+         WHERE ten_id = #{g.tenant}
+           AND matnr IN
+           <foreach collection="p.matnrs" item="m" open="(" separator="," close=")">#{m}</foreach>
+      ) t
+      ORDER BY t.item_cd, t.plant_cd, t.if_doc_id DESC
+    ) d
+  ) A
+  ON (MPLT.ITEM_CD = A.item_cd AND MPLT.PLANT_CD = A.plant_cd)
+  WHEN MATCHED THEN
+    UPDATE SET
+      DEL_YN           = A.del_yn,
+      PLANT_MAT_STATUS = A.plant_mat_status,
+      REGR_ID          = A.regr_id,
+      REG_DTTM         = A.reg_dttm,
+      MODR_ID          = A.modr_id,
+      MOD_DTTM         = A.mod_dttm,
+      MTARP            = A.mtarp,
+      ZZPRFLG          = A.zzprflg,
+      MMSTD            = A.mmstd,
+      ITARK            = COALESCE(A.itark, MPLT.ITARK),
+      TAX_PLT_CLS      = A.tax_plt_cls
+  WHEN NOT MATCHED THEN
+    INSERT (TEN_ID, PLANT_CD, ITEM_CD, DEL_YN, PLANT_MAT_STATUS,
+            regr_id, reg_dttm, modr_id, mod_dttm,
+            MTARP, ZZPRFLG, MMSTD, ITARK, OORG_CD, TAX_PLT_CLS)
+    VALUES (#{g.tenant}, A.plant_cd, A.item_cd, A.del_yn, A.plant_mat_status,
+            A.regr_id, A.reg_dttm, A.modr_id, A.mod_dttm,
+            A.mtarp, A.zzprflg, A.mmstd, A.itark, A.oorg_cd, A.tax_plt_cls)
+</insert>
 
-<insert id="insertIF_D4MDZ0100_MATLPLNT" parameterType="map">
-	/*	apiSapmdModel.insertIF_D4MDZ0100_MATLPLNT :  D4_MDZ_0100 MATL의 PLNT 테이블 저장	*/
-		INSERT INTO IF_D4MDZ0100_MATLPLNT(
-			 ten_id
-			,if_doc_id
-			,matnr
-			,werks
-			,lvorm
-			,mmsta
-			,mmstd
-			,zzmtarp
-			,zzprflg
-			,zzregdt
-			,zzregtm
-			,zzregus
-			,zzlamdt
-			,zzlamtm
-			,zzlamus
-			,itark
-			,regr_id
-			,reg_dttm
-			,modr_id
-			,mod_dttm
-		)
-		VALUES(
-			#{g.tenant},
-			#{p.if_doc_id},
-			#{p.matnr},
-			#{p.werks},
-			#{p.lvorm},
-			#{p.mmsta},
-			#{p.mmstd},
-			#{p.zzmtarp},
-			#{p.zzprflg},
-			#{p.zzregdt},
-			#{p.zzregtm},
-			#{p.zzregus},
-			#{p.zzlamdt},
-			#{p.zzlamtm},
-			#{p.zzlamus},
-			#{p.itark},
-			'IF',
-			#{g.now},
-			'IF',
-			#{g.now}
-		)
-	</insert>
+FROM IF_D4MDZ0100_MATLPLNT
+WHERE ten_id = #{g.tenant}
+  AND matnr IS NOT NULL AND matnr <> ''
+  <if test="p.from_dttm != null">AND reg_dttm &gt;= #{p.from_dttm}::timestamp</if>
