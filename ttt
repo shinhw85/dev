@@ -1,271 +1,1053 @@
-# Default Content Security Policy (CSP) settings for general security
-security.csp.default-policy=\
-  default-src 'self' \
-  ws://127.0.0.1:7070 \
-  wss://smartdev-10.emro.co.kr \
-  wss://rum.beusable.net \
-  wss://script.beusable.net \
-  https://127.0.0.1:15018 \
-  https://127.0.0.1:14315 \
-  http://81.181.68.111:8080 \
-  http://127.0.0.1:14319 data: 'unsafe-inline' 'unsafe-eval';\
-  script-src 'self' \
-  http://rum.beusable.net \
-  https://script.beusable.net \
-  https://127.0.0.1:15018 \
-  https://127.0.0.1:14315 \
-  http://127.0.0.1:14319 \
-  https://maps.googleapis.com \
-  http://81.181.68.111:8080 \
-  data: 'unsafe-inline' 'unsafe-eval' blob:;\
-  object-src 'self' data: 'unsafe-inline' 'unsafe-eval'; \
-  img-src 'self' \
-  https://shopping-phinf.pstatic.net \
-  *.beusable.net \
-  http://www.unisign.co.kr \
-  https://127.0.0.1:15018 \
-  https://127.0.0.1:14315 \
-  http://127.0.0.1:14319 \
-  http://www.sgic.co.kr \
-  https://a.tile.openstreetmap.org \
-  https://b.tile.openstreetmap.org \
-  https://c.tile.openstreetmap.org \
-  https://maps.googleapis.com \
-  https://maps.gstatic.com data: 'unsafe-inline' 'unsafe-eval' blob:;\
-  frame-src 'self' \
-  https://127.0.0.1:15018 \
-  https://stg-mobilescm.samsungsds.com/ \
-  https://apps-d.docusign.com/ \
-  https://account-d.docusign.com/ \
-  https://demo.docusign.net/ \
-  https://apps.docusign.com/ \
-  https://account.docusign.com/ \
-  http://81.181.68.111:8080 \
-  https://www.docusign.net/; \
-  style-src 'self' \
-  https://cdnjs.cloudflare.com \
-  http://81.181.68.111:8080 \
-  https://fonts.googleapis.com 'unsafe-inline'; \
-  font-src 'self' \
-  https://fonts.gstatic.com; \
-  connect-src 'self' \
-  https://maps.googleapis.com \
-  https://maps.gstatic.com \
-  https://127.0.0.1:15018 \
-  https://127.0.0.1:14315 \
-  http://127.0.0.1:14319 \
-  http://81.181.68.111:8080;
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+		"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 
+<mapper namespace="apiSapmdModel">
 
-# Content Security Policy (CSP) for no-session scenarios (e.g., public pages)
-security.csp.no-session-policy=\
-  default-src 'self' \
-  https://127.0.0.1:15018 \
-  https://127.0.0.1:14315 \
-  http://81.181.68.111:8080 \
-  http://127.0.0.1:14319 'unsafe-inline' 'unsafe-eval' data:; \
-  script-src 'self' \
-  https://127.0.0.1:15018 \
-  https://127.0.0.1:14315 \
-  http://127.0.0.1:14319 'unsafe-inline' 'unsafe-eval' data:; \
-  object-src 'self' 'unsafe-inline' 'unsafe-eval' data:; \
-  img-src 'self' \
-  https://shopping-phinf.pstatic.net \
-  https://127.0.0.1:15018 \
-  https://127.0.0.1:14315 \
-  http://127.0.0.1:14319 'unsafe-inline' 'unsafe-eval' data:;
+	<!-- 	D4_MDZ_0100 MATL 테이블 저장-->
+	<insert id="insertIF_D4MDZ0100_MATL" parameterType="map">
+	/*	apiSapmdModel.insertIF_D4MDZ0100_MATL :  D4_MDZ_0100 MATL 테이블 저장	*/
+		INSERT INTO IF_D4MDZ0100_MATL(
+			 ten_id
+			,if_doc_id
+			,matnr
+			,mbrsh
+			,mtart
+			,lvorm
+			,meins
+			,matkl
+			,bismt
+			,spart
+			,labor
+			,prdha
+			,mstae
+			,mstde
+			,brgew
+			,gewei
+			,laeng
+			,breit
+			,hoehe
+			,meabm
+			,ntgew
+			,volum
+			,voleh
+			,groes
+			,ean11
+			,numtp
+			,magrv
+			,vhart
+			,zzmmtyp
+			,zzname
+			,zzspec
+			,zzdesc
+			,zzregdt
+			,zzregtm
+			,zzregus
+			,zzappdt
+			,zzapptm
+			,zzappus
+			,zzlamdt
+			,zzlamtm
+			,zzlamus
+			,zzprflg
+			,zzdokar
+			,zzdoknr
+			,zzdoktl
+			,zzdokvr
+            ,mtpos_mara
+            ,normt
+            ,wrkst
+            ,extwg
+            ,zzdatuv_m
+            ,zzvalto
+			,regr_id
+			,reg_dttm
+			,modr_id
+			,mod_dttm
+		)
+		VALUES(
+			#{g.tenant},
+			#{p.if_doc_id},
+			#{p.matnr},
+			#{p.mbrsh},
+			#{p.mtart},
+			#{p.lvorm},
+			#{p.meins},
+			#{p.matkl},
+			#{p.bismt},
+			#{p.spart},
+			#{p.labor},
+			#{p.prdha},
+			#{p.mstae},
+			#{p.mstde},
+			#{p.brgew},
+			#{p.gewei},
+			#{p.laeng},
+			#{p.breit},
+			#{p.hoehe},
+			#{p.meabm},
+			#{p.ntgew},
+			#{p.volum},
+			#{p.voleh},
+			#{p.groes},
+			#{p.ean11},
+			#{p.numtp},
+			#{p.magrv},
+			#{p.vhart},
+			#{p.zzmmtyp},
+			#{p.zzname},
+			#{p.zzspec},
+			#{p.zzdesc},
+			#{p.zzregdt},
+			#{p.zzregtm},
+			#{p.zzregus},
+			#{p.zzappdt},
+			#{p.zzapptm},
+			#{p.zzappus},
+			#{p.zzlamdt},
+			#{p.zzlamtm},
+			#{p.zzlamus},
+			#{p.zzprflg},
+			#{p.zzdokar},
+			#{p.zzdoknr},
+			#{p.zzdoktl},
+			#{p.zzdokvr},
+			#{p.mtpos_mara},
+			#{p.normt},
+			#{p.wrkst},
+			#{p.extwg},
+			#{p.zzdatuv_m},
+			#{p.zzvalto},
+			'IF',
+			#{g.now},
+			'IF',
+			#{g.now}
+		)
+	</insert>
+	
+	<!-- 	D4_MDZ_0100 MATL의 CHARASGN 테이블 저장-->
+	<insert id="insertIF_D4MDZ0100_MATLCHARASGN" parameterType="map">
+	/*	apiSapmdModel.insertIF_D4MDZ0100_MATLCHARASGN :  D4_MDZ_0100 MATL의 CHARASGN 테이블 저장	*/
+		INSERT INTO IF_D4MDZ0100_MATLCHARASGN(
+			 ten_id
+			,if_doc_id
+			,matnr
+			,class
+			,klart
+			,atnam
+			,atwrt
+			,atflv
+			,atawe
+			,atflb
+			,ataw1
+			,regr_id
+			,reg_dttm
+			,modr_id
+			,mod_dttm
+		)
+		VALUES(
+			#{g.tenant},
+			#{p.if_doc_id},
+			#{p.matnr},
+			#{p.class0},
+			#{p.klart},
+			#{p.atnam},
+			#{p.atwrt},
+			#{p.atflv},
+			#{p.atawe},
+			#{p.atflb},
+			#{p.ataw1},
+			'IF',
+			#{g.now},
+			'IF',
+			#{g.now}
+		)
+	</insert>
+		
+	<!-- 	D4_MDZ_0100 MATL의 CLASSASGN 테이블 저장-->
+	<insert id="insertIF_D4MDZ0100_MATLCLASSASGN" parameterType="map">
+	/*	apiSapmdModel.insertIF_D4MDZ0100_MATLCLASSASGN :  D4_MDZ_0100 MATL의 CLASSASGN 테이블 저장	*/
+		INSERT INTO IF_D4MDZ0100_MATLCLASSASGN(
+			 ten_id
+			,if_doc_id
+			,matnr
+			,class
+			,klart
+			,regr_id
+			,reg_dttm
+			,modr_id
+			,mod_dttm
+		)
+		VALUES(
+			#{g.tenant},
+			#{p.if_doc_id},
+			#{p.matnr},
+			#{p.class0},
+			#{p.klart},
+			'IF',
+			#{g.now},
+			'IF',
+			#{g.now}
+		)
+	</insert>
+	
+	<!-- 	D4_MDZ_0100 MATL의 DESC 테이블 저장-->
+	<insert id="insertIF_D4MDZ0100_MATLDESC" parameterType="map">
+	/*	apiSapmdModel.insertIF_D4MDZ0100_MATLDESC :  D4_MDZ_0100 MATL의 DESC 테이블 저장	*/
+		INSERT INTO IF_D4MDZ0100_MATLDESC(
+			 ten_id
+			,if_doc_id
+			,matnr
+			,spras
+			,maktx
+			,regr_id
+			,reg_dttm
+			,modr_id
+			,mod_dttm
+		)
+		VALUES(
+			#{g.tenant},
+			#{p.if_doc_id},
+			#{p.matnr},
+			#{p.spras},
+			#{p.maktx},
+			'IF',
+			#{g.now},
+			'IF',
+			#{g.now}
+		)
+	</insert>
+		
+	<!-- 	D4_MDZ_0100 MATL의 PLNT 테이블 저장-->
+	<insert id="insertIF_D4MDZ0100_MATLPLNT" parameterType="map">
+	/*	apiSapmdModel.insertIF_D4MDZ0100_MATLPLNT :  D4_MDZ_0100 MATL의 PLNT 테이블 저장	*/
+		INSERT INTO IF_D4MDZ0100_MATLPLNT(
+			 ten_id
+			,if_doc_id
+			,matnr
+			,werks
+			,lvorm
+			,mmsta
+			,mmstd
+			,zzmtarp
+			,zzprflg
+			,zzregdt
+			,zzregtm
+			,zzregus
+			,zzlamdt
+			,zzlamtm
+			,zzlamus
+			,itark
+			,regr_id
+			,reg_dttm
+			,modr_id
+			,mod_dttm
+		)
+		VALUES(
+			#{g.tenant},
+			#{p.if_doc_id},
+			#{p.matnr},
+			#{p.werks},
+			#{p.lvorm},
+			#{p.mmsta},
+			#{p.mmstd},
+			#{p.zzmtarp},
+			#{p.zzprflg},
+			#{p.zzregdt},
+			#{p.zzregtm},
+			#{p.zzregus},
+			#{p.zzlamdt},
+			#{p.zzlamtm},
+			#{p.zzlamus},
+			#{p.itark},
+			'IF',
+			#{g.now},
+			'IF',
+			#{g.now}
+		)
+	</insert>
+			
+	<!-- 	D4_MDZ_0100 MATL의 UNIT 테이블 저장-->
+	<insert id="insertIF_D4MDZ0100_MATLUNIT" parameterType="map">
+	/*	apiSapmdModel.insertIF_D4MDZ0100_MATLUNIT :  D4_MDZ_0100 MATL의 UNIT 테이블 저장	*/
+		INSERT INTO IF_D4MDZ0100_MATLUNIT(
+			 ten_id
+			,if_doc_id
+			,matnr
+			,meinh
+			,umrez
+			,umren
+			,laeng
+			,breit
+			,hoehe
+			,meabm
+			,volum
+			,voleh
+			,brgew
+			,gewei
+			,regr_id
+			,reg_dttm
+			,modr_id
+			,mod_dttm
+		)
+		VALUES(
+			#{g.tenant},
+			#{p.if_doc_id},
+			#{p.matnr},
+			#{p.meinh},
+			#{p.umrez},
+			#{p.umren},
+			#{p.laeng},
+			#{p.breit},
+			#{p.hoehe},
+			#{p.meabm},
+			#{p.volum},
+			#{p.voleh},
+			#{p.brgew},
+			#{p.gewei},
+			'IF',
+			#{g.now},
+			'IF',
+			#{g.now}
+		)
+	</insert>
+				
+	<!-- 	D4_MDZ_0100 MATL의 ZAPPMFR 테이블 저장-->
+	<insert id="insertIF_D4MDZ0100_MATLZAPPMFR" parameterType="map">
+	/*	apiSapmdModel.insertIF_D4MDZ0100_MATLZAPPMFR :  D4_MDZ_0100 MATL의 ZAPPMFR 테이블 저장	*/
+		INSERT INTO IF_D4MDZ0100_MATLZAPPMFR(
+			 ten_id
+			,if_doc_id
+			,matnr
+			,mfrnr
+			,mfrpn
+			,lifnr
+			,delyn
+			,regdt
+			,regtm
+			,regus
+			,lamdt
+			,lamtm
+			,lamus
+			,regr_id
+			,reg_dttm
+			,modr_id
+			,mod_dttm
+		)
+		VALUES(
+			#{g.tenant},
+			#{p.if_doc_id},
+			#{p.matnr},
+			#{p.mfrnr},
+			#{p.mfrpn},
+			#{p.lifnr},
+			#{p.delyn},
+			#{p.regdt},
+			#{p.regtm},
+			#{p.regus},
+			#{p.lamdt},
+			#{p.lamtm},
+			#{p.lamus},
+			'IF',
+			#{g.now},
+			'IF',
+			#{g.now}
+		)
+	</insert>
+					
+	<!-- 	D4_MDZ_0100 MATL의 ZAPPMFR의 ZUSE 테이블 저장-->
+	<insert id="insertIF_D4MDZ0100_MATLZAPPMFRZUSE" parameterType="map">
+	/*	apiSapmdModel.insertIF_D4MDZ0100_MATLZAPPMFRZUSE :  D4_MDZ_0100 MATL의 ZAPPMFR의 ZUSE 테이블 저장	*/
+		INSERT INTO IF_D4MDZ0100_MATLZAPPMFRZUSE(
+			 ten_id
+			,if_doc_id
+			,matnr
+			,mfrnr
+			,mfrpn
+			,werks
+			,neaps
+			,apsst
+			,apsdc
+			,apsdv
+			,apslm
+			,aslmd
+			,apsct
+			,apcdt
+			,apldt
+			,necap
+			,coflg
+			,codat
+			,couse
+			,isven
+			,coif
+			,ifcmt
+			,delyn
+			,regr_id
+			,reg_dttm
+			,modr_id
+			,mod_dttm
+		)
+		VALUES(
+			#{g.tenant},
+			#{p.if_doc_id},
+			#{p.matnr},
+			#{p.mfrnr},
+			#{p.mfrpn},
+			#{p.werks},
+			#{p.neaps},
+			#{p.apsst},
+			#{p.apsdc},
+			#{p.apsdv},
+			#{p.apslm},
+			#{p.aslmd},
+			#{p.apsct},
+			#{p.apcdt},
+			#{p.apldt},
+			#{p.necap},
+			#{p.coflg},
+			#{p.codat},
+			#{p.couse},
+			#{p.isven},
+			#{p.coif},
+			#{p.ifcmt},
+			#{p.delyn},
+			'IF',
+			#{g.now},
+			'IF',
+			#{g.now}
+		)
+	</insert>
+	
+	<!-- 	item([CMS] 품목 테이블) Merge로 저장 -->
+	<insert id="mergeModel" parameterType="map">
+	/*	apiSapmdModel.mergeModel :  item([CMS] 품목 테이블) Merge로 저장	*/
+		MERGE INTO item A
+		USING (
+			SELECT  #{p.matnr}        AS matnr
+			) B
+		ON (
+			A.ten_id		= #{g.tenant}
+			AND A.item_cd 	= #{p.matnr}
+		)
+		WHEN MATCHED THEN
+			UPDATE SET
+				 item_nm		 	= #{p.maktx}
+				,item_simword  		= #{p.zzname}
+				,itemcat_lvl_1_cd	= SUBSTR(#{p.matkl}, 1 ,2)
+				,itemcat_lvl_2_cd	= SUBSTR(#{p.matkl}, 1 ,4)
+				,itemcat_lvl_3_cd	= SUBSTR(#{p.matkl}, 1 ,6)
+				,itemcat_lvl_4_cd	= SUBSTR(#{p.matkl}, 1 ,8)
+				,itemcat_cd       	= #{p.matkl}
+				,item_spec       	= #{p.zzdesc}
+				,uom_ccd      		= #{p.meins}
+				,use_yn      		= 'Y'
+				,sts				= 'U'
+				,modr_id      		= 'MDZ'
+				,mod_dttm         	= #{g.now}
+				,GROSS_WEIGHT		= replace(#{p.brgew}, ',', '')::numeric
+				,WEIGHT_UNIT		= #{p.gewei}
+				,NET_WEIGHT			= replace(#{p.ntgew}, ',', '')::numeric
+				,VOLUME				= replace(#{p.volum}, ',', '')::numeric
+				,DEL_YN				= coalesce(#{p.lvorm}, 'N')
+				,LNGTH				= replace(#{p.laeng}, ',', '')::numeric
+				,WDTH				= replace(#{p.breit}, ',', '')::numeric
+				,HGHT				= replace(#{p.hoehe}, ',', '')::numeric
+				,LNGTH_UNIT			= #{p.meabm}
+				,EAN_CD				= #{p.ean11}
+				,MAT_TYP			= #{p.mtart}
+				,VOL_UNIT			= #{p.voleh}
+				,ZZDOKAR			= #{p.zzdokar}
+				,ZZDOKNR			= #{p.zzdoknr}
+				,ZZDOKTL			= #{p.zzdoktl}
+				,ZZDOKVR			= #{p.zzdokvr}
+				,LABOR				= #{p.labor}
+				,MD_PT_CLS			= 'M'
+				,SERIAL_YN			= #{p.serial_yn}
+				,mfgr_nm			= #{p.mfrpn}
+		WHEN NOT MATCHED THEN
+		INSERT
+		( 	 ten_id
+			,item_cd
+			,item_nm		
+			,item_simword 
+			,itemcat_lvl_1_cd    
+			,itemcat_lvl_2_cd    
+			,itemcat_lvl_3_cd    
+			,itemcat_lvl_4_cd    
+			,itemcat_cd    
+			,item_spec       	
+			,uom_ccd      	
+			,rep_item_cd_yn
+			,use_yn      	
+			,regr_id      	
+			,reg_dttm
+			,modr_id      	
+			,mod_dttm
+			,GROSS_WEIGHT	
+			,WEIGHT_UNIT	
+			,NET_WEIGHT	
+			,VOLUME		
+			,DEL_YN		
+			,LNGTH		
+			,WDTH			
+			,HGHT			
+			,LNGTH_UNIT	
+			,EAN_CD		
+			,MAT_TYP		
+			,VOL_UNIT		
+			,ZZDOKAR		
+			,ZZDOKNR		
+			,ZZDOKTL		
+			,ZZDOKVR		
+			,LABOR		
+			,MD_PT_CLS	
+			,SERIAL_YN
+			,mfgr_nm	
+		)
+		VALUES
+		( 	 #{g.tenant}
+			,#{p.matnr}
+			,#{p.maktx}                     
+			,#{p.zzname}                    
+			,SUBSTR(#{p.matkl}, 1 ,2)
+			,SUBSTR(#{p.matkl}, 1 ,4)
+			,SUBSTR(#{p.matkl}, 1 ,6)
+			,SUBSTR(#{p.matkl}, 1 ,8)
+			,#{p.matkl}                     
+			,#{p.zzdesc}                    
+			,#{p.meins}
+			,'N'                     
+			,'Y'                                
+			,'MDZ'                              
+			,#{g.now}
+			,'MDZ'                              
+			,#{g.now}
+			,replace(#{p.brgew}, ',', '')::numeric
+			,#{p.gewei}                     
+			,replace(#{p.ntgew}, ',', '')::numeric
+			,replace(#{p.volum}, ',', '')::numeric
+			,coalesce(#{p.lvorm}, 'N')           
+			,replace(#{p.laeng}, ',', '')::numeric
+			,replace(#{p.breit}, ',', '')::numeric
+			,replace(#{p.hoehe}, ',', '')::numeric
+			,#{p.meabm}                     
+			,#{p.ean11}                     
+			,#{p.mtart}                     
+			,#{p.voleh}                     
+			,#{p.zzdokar}                   
+			,#{p.zzdoknr}                   
+			,#{p.zzdoktl}                   
+			,#{p.zzdokvr}                   
+			,#{p.labor}                     
+			,'M'                                
+			,#{p.serial_yn}
+			,#{p.mfrpn}                                
+		)
+	</insert>
+		
+<!-- 	ESMMTMN(업체 모델명 테이블) Merge로 저장 -->
+	<insert id="mergeModelVdName" parameterType="map">
+	/*	apiSapmdModel.mergeModelVdName :  esivdmt(협력사별 자재 테이블) Merge로 저장	*/
+		MERGE INTO esivdmt A
+		USING
+		(SELECT  #{p.item_cd}        AS matnr
+			) B
+		ON
+		(
+			A.ten_id		= #{g.tenant}
+			AND A.vd_cd		= #{p.mfrnr}
+			AND A.item_cd	= B.matnr
+		)
+		WHEN MATCHED THEN
+			UPDATE SET
+				 mfrpn		= #{p.mfrpn}
+				,modr_id	= 'MDZ'
+				,mod_dttm	= #{g.now}
+		WHEN NOT MATCHED THEN
+		INSERT
+		( 	ten_ID
+			,item_cd
+			,vd_cd
+			,mfrpn
+			,regr_id
+			,reg_dttm
+			,modr_id
+			,mod_dttm
+		)
+		VALUES
+		( 	 #{g.tenant}
+			,#{p.item_cd}
+			,#{p.mfrnr}
+			,#{p.mfrpn}
+			,'MDZ'
+			,#{g.now}
+			,'MDZ'
+			,#{g.now}
+		)
+	</insert>
+	
+	<!-- 페이지 대상 (공통) -->
+	<sql id="matlPage">
+	  SELECT DISTINCT ON (matnr) *
+	    FROM (
+	      SELECT *
+	        FROM IF_D4MDZ0100_MATL
+	       WHERE TEN_ID = #{g.tenant}
+	         AND TO_CHAR(REG_DTTM, 'YYYYMMDD') BETWEEN #{p.from_dt} AND #{p.to_dt}
+	         <if test="p.lastKey != null">AND IF_DOC_ID > #{p.lastKey}</if>
+	       ORDER BY IF_DOC_ID
+	       LIMIT #{p.pageSize}
+	    ) t
+	   WHERE COALESCE(matnr, '') != ''
+	   ORDER BY matnr, if_doc_id DESC
+	</sql>
+	
+	<!-- 다음 lastKey만 조회 -->
+	<select id="selectMatlPageLastKey" parameterType="map" resultType="string">
+	  SELECT MAX(IF_DOC_ID) FROM (
+	    SELECT IF_DOC_ID FROM IF_D4MDZ0100_MATL
+	     WHERE TEN_ID = #{g.tenant}
+	       AND TO_CHAR(REG_DTTM, 'YYYYMMDD') BETWEEN #{p.from_dt} AND #{p.to_dt}
+	       <if test="p.lastKey != null">AND IF_DOC_ID > #{p.lastKey}</if>
+	     ORDER BY IF_DOC_ID
+	     LIMIT #{p.pageSize}
+	  ) t
+	</select>
+	
+	<!-- 협력사 자재 -->
+	<insert id="mergeModelVdNameBatch" parameterType="map">
+	  MERGE INTO esivdmt A
+	  USING (
+	    SELECT DISTINCT ON (z.matnr, z.mfrnr) z.matnr AS item_cd, z.mfrnr, z.mfrpn
+	      FROM IF_D4MDZ0100_MATLZAPPMFR z
+	     WHERE z.TEN_ID = #{g.tenant}
+	       AND z.matnr IN (SELECT matnr FROM (<include refid="matlPage"/>) m)
+	     ORDER BY z.matnr, z.mfrnr
+	  ) B
+	  ON (A.ten_id = #{g.tenant} AND A.vd_cd = B.mfrnr AND A.item_cd = B.item_cd)
+	  WHEN MATCHED THEN
+	    UPDATE SET mfrpn = B.mfrpn, modr_id = 'MDZ', mod_dttm = #{g.now}
+	  WHEN NOT MATCHED THEN
+	    INSERT (ten_id, item_cd, vd_cd, mfrpn, regr_id, reg_dttm, modr_id, mod_dttm)
+	    VALUES (#{g.tenant}, B.item_cd, B.mfrnr, B.mfrpn, 'MDZ', #{g.now}, 'MDZ', #{g.now})
+	</insert>
+	
+	<!-- 품목 -->
+	<insert id="mergeModelBatch" parameterType="map">
+	  MERGE INTO item A
+	  USING (
+	    SELECT m.*,
+	           d.maktx,
+	           f.mfrpn,
+	           CASE WHEN EXISTS (
+	                SELECT 1 FROM IF_D4MDZ0100_MATLCHARASGN c
+	                 WHERE c.TEN_ID = m.ten_id AND c.matnr = m.matnr
+	                   AND ( (c.atnam = 'MCT00060' AND c.atwrt = 'M1')
+	                      OR (c.atnam = 'PCT00145' AND c.atwrt = 'P1')
+	                      OR (c.atnam = 'ECT00034' AND c.atwrt = 'E1') )
+	           ) THEN 'Y' ELSE 'N' END AS serial_yn
+	      FROM (<include refid="matlPage"/>) m
+	      LEFT JOIN LATERAL (
+	            SELECT maktx FROM IF_D4MDZ0100_MATLDESC
+	             WHERE TEN_ID = m.ten_id AND matnr = m.matnr
+	             ORDER BY spras DESC LIMIT 1) d ON true
+	      LEFT JOIN LATERAL (
+	            SELECT mfrpn FROM IF_D4MDZ0100_MATLZAPPMFR
+	             WHERE TEN_ID = m.ten_id AND matnr = m.matnr
+	             ORDER BY mfrnr DESC LIMIT 1) f ON true
+	  ) B
+	  ON (A.ten_id = #{g.tenant} AND A.item_cd = B.matnr)
+	  WHEN MATCHED THEN
+	    UPDATE SET 
+	    		item_nm		 	= B.maktx
+				,item_simword  		= B.zzname
+				,itemcat_lvl_1_cd	= SUBSTR(B.matkl, 1 ,2)
+				,itemcat_lvl_2_cd	= SUBSTR(B.matkl, 1 ,4)
+				,itemcat_lvl_3_cd	= SUBSTR(B.matkl, 1 ,6)
+				,itemcat_lvl_4_cd	= SUBSTR(B.matkl, 1 ,8)
+				,itemcat_cd       	= B.matkl
+				,item_spec       	= B.zzdesc
+				,uom_ccd      		= B.meins
+				,use_yn      		= 'Y'
+				,sts				= 'U'
+				,modr_id      		= 'MDZ'
+				,mod_dttm         	= #{g.now}
+				,GROSS_WEIGHT		= replace(B.brgew, ',', '')::numeric
+				,WEIGHT_UNIT		= B.gewei
+				,NET_WEIGHT			= replace(B.ntgew, ',', '')::numeric
+				,VOLUME				= replace(B.volum, ',', '')::numeric
+				,DEL_YN				= coalesce(B.lvorm, 'N')
+				,LNGTH				= replace(B.laeng, ',', '')::numeric
+				,WDTH				= replace(B.breit, ',', '')::numeric
+				,HGHT				= replace(B.hoehe, ',', '')::numeric
+				,LNGTH_UNIT			= B.meabm
+				,EAN_CD				= B.ean11
+				,MAT_TYP			= B.mtart
+				,VOL_UNIT			= B.voleh
+				,ZZDOKAR			= B.zzdokar
+				,ZZDOKNR			= B.zzdoknr
+				,ZZDOKTL			= B.zzdoktl
+				,ZZDOKVR			= B.zzdokvr
+				,LABOR				= B.labor
+				,MD_PT_CLS			= 'M'
+				,SERIAL_YN			= B.serial_yn
+				,mfgr_nm			= B.mfrpn
+	  WHEN NOT MATCHED THEN
+	  	INSERT
+		( 	 ten_id
+			,item_cd
+			,item_nm		
+			,item_simword 
+			,itemcat_lvl_1_cd    
+			,itemcat_lvl_2_cd    
+			,itemcat_lvl_3_cd    
+			,itemcat_lvl_4_cd    
+			,itemcat_cd    
+			,item_spec       	
+			,uom_ccd      	
+			,rep_item_cd_yn
+			,use_yn      	
+			,regr_id      	
+			,reg_dttm
+			,modr_id      	
+			,mod_dttm
+			,GROSS_WEIGHT	
+			,WEIGHT_UNIT	
+			,NET_WEIGHT	
+			,VOLUME		
+			,DEL_YN		
+			,LNGTH		
+			,WDTH			
+			,HGHT			
+			,LNGTH_UNIT	
+			,EAN_CD		
+			,MAT_TYP		
+			,VOL_UNIT		
+			,ZZDOKAR		
+			,ZZDOKNR		
+			,ZZDOKTL		
+			,ZZDOKVR		
+			,LABOR		
+			,MD_PT_CLS	
+			,SERIAL_YN
+			,mfgr_nm	
+		)
+		VALUES
+		( 	 #{g.tenant}
+			,B.matnr
+			,B.maktx                     
+			,B.zzname                    
+			,SUBSTR(B.matkl, 1 ,2)
+			,SUBSTR(B.matkl, 1 ,4)
+			,SUBSTR(B.matkl, 1 ,6)
+			,SUBSTR(B.matkl, 1 ,8)
+			,B.matkl                     
+			,B.zzdesc                    
+			,B.meins
+			,'N'                     
+			,'Y'                                
+			,'MDZ'                              
+			,#{g.now}
+			,'MDZ'                              
+			,#{g.now}
+			,replace(B.brgew, ',', '')::numeric
+			,B.gewei                     
+			,replace(B.ntgew, ',', '')::numeric
+			,replace(B.volum, ',', '')::numeric
+			,coalesce(B.lvorm, 'N')           
+			,replace(B.laeng, ',', '')::numeric
+			,replace(B.breit, ',', '')::numeric
+			,replace(B.hoehe, ',', '')::numeric
+			,B.meabm                     
+			,B.ean11                     
+			,B.mtart                     
+			,B.voleh                     
+			,B.zzdokar                   
+			,B.zzdoknr                   
+			,B.zzdoktl                   
+			,B.zzdokvr                   
+			,B.labor                     
+			,'M'                                
+			,B.serial_yn
+			,B.mfrpn                                
+		)
+	</insert>
+	
+	<insert id="mergeModelOorgBatch" parameterType="map">
+	  MERGE INTO item_oorg A
+	  USING (
+	    SELECT i.item_cd
+	      FROM item i
+	     WHERE i.ten_id = #{g.tenant}
+	       AND i.md_pt_cls = 'M'
+	       AND TO_CHAR(REG_DTTM, 'YYYYMMDD') BETWEEN #{p.from_dt} AND #{p.to_dt}
+	  ) B
+	  ON (A.ten_id = #{g.tenant}
+	      AND A.oorg_cd = 'IOY1AO'
+	      AND A.item_cd = B.item_cd)
+	  WHEN MATCHED THEN
+	  	UPDATE SET
+	    	 modr_id            = 'MDZ'
+	        ,mod_dttm           = #{g.now}
+	  WHEN NOT MATCHED THEN
+	    INSERT (ten_id, oorg_cd, item_cd, item_ldtm, regr_id)
+	    VALUES (#{g.tenant}, 'IOY1AO', B.item_cd, 0, 'MDZ')
+	</insert>
 
-# Content Security Policy (CSP) settings for high-security guarantee mode
-security.csp.guarantee-policy=\
-  default-src 'self' 'unsafe-inline' 'unsafe-eval' data:; \
-  script-src 'self' 'unsafe-inline' 'unsafe-eval' data:; \
-  object-src 'self' 'unsafe-inline' 'unsafe-eval' data:; \
-  img-src 'self' 'unsafe-inline' 'unsafe-eval' data:;
-
-security.csp.docusign-policy=\
-  default-src 'self' data: 'unsafe-inline' 'unsafe-eval'; \
-  script-src 'self' data: 'unsafe-inline' 'unsafe-eval'; \
-  object-src 'none'; img-src 'self' data:; \
-  frame-ancestors 'self' \
-  https://apps-d.docusign.com/ \
-  https://account-d.docusign.com/ \
-  https://demo.docusign.net/ \
-  https://apps.docusign.com/ \
-  https://account.docusign.com/ \
-  https://www.docusign.net/;
-
-
-
-security.csp.no-session-vendor-decrypt-policy=\
-default-src 'self' \
-https://127.0.0.1:15018 \
-https://127.0.0.1:14315  \
-http://127.0.0.1:14319 'unsafe-inline' 'unsafe-eval' data:; \
-script-src 'self' \
-https://127.0.0.1:15018 \
-https://127.0.0.1:14315 \
-http://127.0.0.1:14319 'unsafe-inline' 'unsafe-eval' data:; \
-object-src 'self' 'unsafe-inline' 'unsafe-eval' data:; \
-img-src 'self' \
-https://shopping-phinf.pstatic.net \
-https://127.0.0.1:15018 \
-https://127.0.0.1:14315 \
-http://127.0.0.1:14319 'unsafe-inline' 'unsafe-eval' data:
-
-security.noSession.vendor.decrypt.requestList=\
-/ui/sp/vendorMaster/vendorReg/initSessionInfo.do,\
-/ui/sp/vendorMaster/vendorInfo/checkDuplicatedVdInfo.do,\
-/ui/sp/vendorMaster/vendorReg/checkInfoDuplicatedVd.do,\
-/ui/sp/vendorMaster/vendorReg/isExistsEmail.do,\
-/ui/sp/vendorMaster/vendorReg/findTermsList.do,\
-/ui/sp/vendorMaster/vendorReg/saveBasicVdInfo.do,\
-/ui/sp/vendorMaster/vendorReg/updateBasicVdInfo.do,\
-/ui/sp/vendorMaster/vendorReg/findInviVdInfo.do,\
-/ui/sp/vendorMaster/vendorReg/updateVendorRegSts.do,\
-/findListCommonCodeByNoSession.do,\
-/attachment/download.do,\
-/attachment/downloadZip.do,\
-
-
-security.noSession.requestList=\
-/index.do,\
-/login.do,\
-/loginKr.do,\
-/loginEn.do,\
-/spLogin.do,\
-/spLoginKr.do,\
-/spLoginEn.do,\
-/newVendor.do,\
-/loginFailure.do,\
-/spLoginFailure.do,\
-/spLogoutSuccess.do,\
-/spLogoutSuccessEn.do,\
-/logoutSuccess.do,\
-/logoutSuccessEn.do,\
-/invalidSession.do,\
-/sessionExpired.do,\
-/docs.do,\
-/**/sessionTimeUpdate.do,\
-/multipart/importexcel.do,\
-/mobileLogin.do,\
-/eformSignLogin.do,\
-/eformSignPwLogin.do,\
-/eformSignPwLoginProcess.do,\
-/bp/edoc/eform/notUser/findSignTargetInfoFormerNByMail.do,\
-/bp/edoc/eform/notUser/rejectSignDocumentByMail.do,\
-/bp/edoc/eform/notUser/sendNextSignTargetByMail.do,\
-/bp/edoc/eform/notUser/findCompanyStampListByMail.do,\
-/bp/edoc/eform/notUser/findUserStampListByMail.do,\
-/bp/edoc/eform/notUser/createTextSignaturesByMail.do,\
-/bp/eform/noSession/getEFormPdf.do,\
-/bp/eform/getEFormPdf.do,\
-recVideoDown.do,\
-/noticeLink.do,\
-/biddingNoticeLink.do,\
-/login/bp/findPassword.do,\
-/login/sp/board.do,\
-/login/sp/boardDetail.do,\
-/login/sp/tenderNotice.do,\
-/login/sp/findPassword.do,\
-/login/sp/findId.do,\
-/login/sp/findIdEn.do,\
-/login/bp/findId.do,\
-/login/bpfindIdEn,\
-/login/bp/findPasswordEn.do,\
-/login/sp/findPasswordEn.do,\
-/login/bp/initPassword.do,\
-/login/sp/initPassword.do,\
-/login/bp/login/bp/findPassword.do,\
-/login/sp/login/sp/findPassword.do,\
-**/findId.do,\
-/login/sp/login/bp/findPassword.do,\
-/**/findAllInfoTermsConditions.do,\
-/**/findInfoTermsVersion.do,\
-/login/sp/findUserIdByBusinessRegistrationNumber.do,\
-/**/findAllInfoSpTermsConditions.do,\
-/**/findInfoSpTermsVersion.do,\
-/i18n/getByKeys.do,\
-/i18n/updateI18nKeys.do,\
-/i18n/getByLastUpdated.do,\
-/i18n/getAvailableLocalizedLocales.do,\
-/completeCertLogin.do,\
-/openCertSelectionPage.do,\
-/findListFormatter.do,\
-/getModules.do,\
-/findListMenu.do,\
-/supplierAuthNumberVerify.do,\
-/supplierAuthNumberVerifyProcess.do,\
-/findTerms.do,\
-/findBpTerms.do,\
-/findSpTerms.do,\
-/bp/adobesign/callbackAdobeSignPopup.do,\
-/gateway_login.do,\
-/completeIntegriAuth.do,\
-/ui/bp/alm/getAlmConstPhoto.do,\
-/ui/bp/alm/getAlmASPhoto.do,\
-/findListCommonCodeByNoSession.do,\
-/public/attachment/image.do,\
-/ui/bp/alm/saveJudgeResult.do,
-
-security.guarantee.requestList=\
-/sgic/recv.do,
-
-
-security.docusign.requestList=\
-/bp/docusign/returnTemplateEditView.do,\
-/bp/docusign/returnRecipientView.do,\
-/sp/docusign/returnRecipientView.do,
-
-security.ouath.requestList=\
-/oauth2/*,\
-/api/**,
-
-security.csrf-exclude.requestList=\
-/index.do,\
-/sp/edoc/contract/findSignContract.do,\
-/sp/edoc/contract/saveSign.do,\
-/rest/api/**,\
-/sgic/recv.do,\
-/ssoLoginProcess.do,\
-/mobileLogin.do,\
-/eformSignLogin.do,\
-/eformSignPwLogin.do,\
-/eformSignPwLoginProcess.do,\
-/bp/edoc/eform/notUser/findSignTargetInfoFormerNByMail.do,\
-/bp/edoc/eform/notUser/rejectSignDocumentByMail.do,\
-/bp/edoc/eform/notUser/sendNextSignTargetByMail.do,\
-/bp/edoc/eform/notUser/findCompanyStampListByMail.do,\
-/bp/edoc/eform/notUser/findUserStampListByMail.do,\
-/bp/edoc/eform/notUser/createTextSignaturesByMail.do,\
-/oauth2/**,\
-/api/**,\
-/openCertSelectionPage.do,\
-/newVendor.do,\
-/supplierAuthNumberVerifyProcess.do,\
-/openAuthSignPopup.do,\
-/sone/api/**,\
-/completeIntegriAuth.do,\
-/saml2/**,
-
-# XSS Exclude Url List
-filter.xss.requestList=\
-/ui/bp/workflow/**,\
-/**/ifproxy/**,\
-/ui/bp/**/approval/**,\
-/ui/bp/common/approval/**,\
-/ui/bp/edoc/contract/**,\
-/i18n/getByKeys.do,\
-/ui/bp/common/code/multilang/**,\
-/**/infoRenewRequest.do,\
-/ui/common/csr/**,\
-/pro/fi/**.do,\
-/smartsuite/oauth2/**,\
-/ui/bp/eform/popup/**,\
-/saml2/**,
-
-# XSS Tag List
-filter.xss.tagList=div,sc-*,*-emro,object,html,head,body,meta,img,table,tr,td,th,a,span,p,br,u,!doctype html,style,title,col,colgroup,tbody,footer,article,h1,h2,h3,h4,h5,section,input,textarea,ul,li,b,strong,thead,link,hr
-
-# XSS attribute List
-filter.xss.attributeList=style,onload,colspan,src,charset,type,class,href,rowspan,moznomarginboxes,mozdisallowselectionprint,http-equiv,content,type,media,onclick,title,name,value,maxlength,width,border,border-collapse,border-spacing,cellpadding,cellspacing,align,valign,target,cols,rows,id,rel,alt
-
+<select id="selectItemOorgCdList" parameterType="string" resultType="string">
+	    SELECT OORG.OORG_CD
+		  FROM LOGIC_ORG LORG
+		  JOIN OORG OORG
+		    ON OORG.TEN_ID        = LORG.TEN_ID
+		   AND OORG.LOGIC_ORG_CD  = LORG.LOGIC_ORG_CD 
+		   AND OORG.OUNIT_CD      = 'IO'
+		   AND OORG.STS          != 'D'
+		 WHERE LORG.TEN_ID = #{g.tenant}
+		   AND LORG.ORG_CD = #{p}
+		   AND LORG.USE_YN = 'Y'
+		   AND LORG.STS   != 'D'
+	</select>
+	
+	<insert id="mergeItemOorg" parameterType="map">
+	/*	apiSapmdModel.mergeItemOorg :  item_oorg([[CMS] 품목 운영조직) Merge로 저장	*/
+		MERGE INTO item_oorg A
+		USING (
+			SELECT  #{p.item_cd}	AS item_cd
+				  , #{p.oorg_cd}	AS oorg_cd 
+			) B
+		ON (
+			A.ten_id		= #{g.tenant}
+			AND A.oorg_cd 	= B.oorg_cd
+			AND A.item_cd 	= B.item_cd
+		)
+		WHEN MATCHED THEN
+			UPDATE SET
+				 modr_id      		= 'MDZ'
+				,mod_dttm         	= #{g.now}
+				,sts				= 'U'
+				<if test="p.item_ldtm != null">
+				,item_ldtm		 	= #{p.item_ldtm}::numeric
+				</if>
+				<if test="p.sg_cd != null">
+				,sg_cd				= #{p.sg_cd}
+				</if>
+				<if test="p.bpa_yn != null">
+				,bpa_yn				= #{p.bpa_yn}
+				</if>
+				<if test="p.mult_vd_yn != null">
+				,mult_vd_yn			= #{p.mult_vd_yn}
+				</if>
+				<if test="p.qta_yn != null">
+				,qta_yn				= #{p.qta_yn}
+				</if>
+				<if test="p.tl_yn != null">
+				,tl_yn				= #{p.tl_yn}
+				</if>
+				<if test="p.del_yn != null">
+				,del_yn				= #{p.del_yn}
+				</if>
+				<if test="p.purc_grp_cd != null">
+				,purc_grp_cd		= #{p.purc_grp_cd}
+				</if>
+				<if test="p.plant_cd != null">
+				,plant_cd			= #{p.plant_cd}
+				</if>
+				<if test="p.mmstd != null">
+				,mmstd				= #{p.mmstd}
+				</if>
+				<if test="p.zzmtarp != null">
+				,zzmtarp			= #{p.zzmtarp}
+				</if>
+				<if test="p.zzprflg != null">
+				,zzprflg			= #{p.zzprflg}
+				</if>
+				<if test="p.zzregdt != null">
+				,zzregdt			= #{p.zzregdt}
+				</if>
+				<if test="p.zzregtm != null">
+				,zzregtm			= #{p.zzregtm}
+				</if>
+				<if test="p.zzregus != null">
+				,zzregus			= #{p.zzregus}
+				</if>
+				<if test="p.zzlamdt != null">
+				,zzlamdt			= #{p.zzlamdt}
+				</if>
+				<if test="p.zzlamtm != null">
+				,zzlamtm			= #{p.zzlamtm}
+				</if>
+				<if test="p.zzlamus != null">
+				,zzlamus			= #{p.zzlamus}
+				</if>
+				<if test="p.zztrecd != null">
+				,zztrecd			= #{p.zztrecd}
+				</if>
+				<if test="p.itark != null">
+				,itark				= #{p.itark}
+				</if>
+				<if test="p.stawn != null">
+				,stawn				= #{p.stawn}
+				</if>
+				<if test="p.plant_mat_status != null">
+				,plant_mat_status		= #{p.plant_mat_status}
+				</if>
+				<if test="p.item_cd != null">
+				,tax_plt_cls	= (SELECT TAX_CLS FROM item WHERE ITEM_CD = B.item_cd)
+				</if>
+		WHEN NOT MATCHED THEN
+		INSERT
+		( 	 ten_id
+			,oorg_cd
+			,item_cd
+			<if test="p.item_ldtm != null">		
+			,item_ldtm
+			</if>
+			<if test="p.sg_cd != null">	
+			,sg_cd
+			</if>
+			<if test="p.bpa_yn != null">		
+			,bpa_yn
+			</if>
+			<if test="p.mult_vd_yn != null">		
+			,mult_vd_yn
+			</if>
+			<if test="p.qta_yn != null">	
+			,qta_yn
+			</if>
+			<if test="p.tl_yn != null">		
+			,tl_yn
+			</if>
+			<if test="p.del_yn != null">
+			,del_yn
+			</if>
+			<if test="p.purc_grp_cd != null">
+			,purc_grp_cd
+			</if>
+			<if test="p.plant_cd != null">
+			,plant_cd
+			</if>
+			<if test="p.mmstd != null">
+			,mmstd
+			</if>
+			<if test="p.zzmtarp != null">
+			,zzmtarp
+			</if>
+			<if test="p.zzprflg != null">
+			,zzprflg
+			</if>
+			<if test="p.zzregdt != null">
+			,zzregdt
+			</if>
+			<if test="p.zzregtm != null">
+			,zzregtm
+			</if>
+			<if test="p.zzregus != null">
+			,zzregus
+			</if>
+			<if test="p.zzlamdt != null">
+			,zzlamdt
+			</if>
+			<if test="p.zzlamtm != null">
+			,zzlamtm
+			</if>
+			<if test="p.zzlamus != null">
+			,zzlamus
+			</if>
+			<if test="p.zztrecd != null">
+			,zztrecd
+			</if>
+			<if test="p.itark != null">
+			,itark
+			</if>
+			<if test="p.stawn != null">
+			,stawn
+			</if>
+			<if test="p.plant_mat_status != null">
+			,plant_mat_status
+			</if>
+			<if test="p.item_cd != null">
+			,tax_plt_cls
+			</if>
+			,sts
+			,regr_id      	
+			,reg_dttm
+		)
+		VALUES
+		( 	 #{g.tenant}
+			,B.oorg_cd
+			,B.item_cd
+			<if test="p.item_ldtm != null">
+			,#{p.item_ldtm}::numeric
+			</if>
+			<if test="p.sg_cd != null">    
+			,#{p.sg_cd}
+			</if>
+			<if test="p.bpa_yn != null">                     
+			,#{p.bpa_yn}
+			</if>
+			<if test="p.mult_vd_yn != null">                    
+			,#{p.mult_vd_yn}
+			</if>
+			<if test="p.qta_yn != null">
+			,#{p.qta_yn}
+			</if>
+			<if test="p.tl_yn != null">
+			,#{p.tl_yn}
+			</if>
+			<if test="p.del_yn != null">
+			,#{p.del_yn}
+			</if>
+			<if test="p.purc_grp_cd != null">
+			,#{p.purc_grp_cd}
+			</if>
+			<if test="p.plant_cd != null">
+			,#{p.plant_cd}
+			</if>
+			<if test="p.mmstd != null">
+			,#{p.mmstd}
+			</if>
+			<if test="p.zzmtarp != null">
+			,#{p.zzmtarp}
+			</if>
+			<if test="p.zzprflg != null">
+			,#{p.zzprflg}
+			</if>
+			<if test="p.zzregdt != null">
+			,#{p.zzregdt}
+			</if>
+			<if test="p.zzregtm != null">
+			,#{p.zzregtm}
+			</if>
+			<if test="p.zzregus != null">
+			,#{p.zzregus}
+			</if>
+			<if test="p.zzlamdt != null">
+			,#{p.zzlamdt}
+			</if>
+			<if test="p.zzlamtm != null">
+			,#{p.zzlamtm}
+			</if>
+			<if test="p.zzlamus != null">
+			,#{p.zzlamus}
+			</if>
+			<if test="p.zztrecd != null">
+			,#{p.zztrecd}
+			</if>
+			<if test="p.itark != null">
+			,#{p.itark}
+			</if>
+			<if test="p.stawn != null">
+			,#{p.stawn}
+			</if>
+			<if test="p.plant_mat_status != null">
+			,#{p.plant_mat_status}
+			</if>
+			<if test="p.item_cd != null">
+			,(SELECT TAX_CLS FROM item WHERE ITEM_CD = B.item_cd)
+			</if>
+			,'C'
+			,'MDZ'                              
+			,#{g.now}
+		)
+	</insert>
+</mapper>
