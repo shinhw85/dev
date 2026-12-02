@@ -1,61 +1,21 @@
-<insert id="mergeEquipOorgBatch" parameterType="map">
-  /* apiSapmdEquip.mergeEquipOorgBatch : IF 플랜트 -> item_oorg 페이지 단위 머지 */
-  MERGE INTO item_oorg A
-  USING (
-    SELECT DISTINCT ON (t.item_cd, t.oorg_cd) t.*
-      FROM (
-        SELECT pl.matnr                                                AS item_cd,
-               o.oorg_cd,
-               pl.werks                                                AS plant_cd,
-               CASE WHEN pl.lvorm = 'X' THEN 'Y' ELSE 'N' END          AS del_yn,
-               CASE WHEN pl.mmsta = 'DA' THEN 'P' ELSE pl.mmsta END    AS plant_mat_status,
-               pl.mmstd, pl.zzmtarp, pl.zzprflg,
-               pl.zzregdt, pl.zzregtm, pl.zzregus,
-               pl.zzlamdt, pl.zzlamtm, pl.zzlamus,
-               pl.itark, pl.zztrecd, pl.stawn,
-               pl.ekgrp                                                AS purc_grp_cd,
-               NULLIF(pl.plifz::text, '')::numeric                     AS item_ldtm,
-               pl.if_doc_id
-          FROM IF_D4MDZ0300_MATLPLNT pl
-          JOIN LOGIC_ORG l
-            ON l.ten_id = pl.ten_id
-           AND l.org_cd = pl.werks
-           AND l.use_yn = 'Y'
-           AND l.sts   != 'D'
-          JOIN OORG o
-            ON o.ten_id       = l.ten_id
-           AND o.logic_org_cd = l.logic_org_cd
-           AND o.ounit_cd     = 'IO'
-           AND o.sts         != 'D'
-         WHERE pl.ten_id = #{g.tenant}
-           AND pl.matnr IN (SELECT matnr FROM (<include refid="equipPage"/>) m)
-           AND EXISTS (SELECT 1 FROM IF_D4MDZ0300_MATLPLNT s
-                        WHERE s.ten_id = pl.ten_id AND s.matnr = pl.matnr
-                          AND s.werks IN ('LYA0', 'VYA0'))
-      ) t
-     ORDER BY t.item_cd, t.oorg_cd, t.if_doc_id DESC
-  ) B
-  ON (A.ten_id = #{g.tenant} AND A.oorg_cd = B.oorg_cd AND A.item_cd = B.item_cd)
-  WHEN MATCHED THEN
-    UPDATE SET
-       modr_id          = 'MDZ'
-      ,mod_dttm         = #{g.now}
-      ,sts              = 'U'
-      ,del_yn           = B.del_yn
-      ,plant_cd         = B.plant_cd
-      ,plant_mat_status = COALESCE(B.plant_mat_status, A.plant_mat_status)
-      ,mmstd            = COALESCE(B.mmstd,   A.mmstd)
-      ,zzmtarp          = COALESCE(B.zzmtarp, A.zzmtarp)
-      ,zzprflg          = COALESCE(B.zzprflg, A.zzprflg)
-      ,zzregdt          = COALESCE(B.zzregdt, A.zzregdt)
-      ,zzregtm          = COALESCE(B.zzregtm, A.zzregtm)
-      ,zzregus          = COALESCE(B.zzregus, A.zzregus)
-      ,zzlamdt          = COALESCE(B.zzlamdt, A.zzlamdt)
-      ,zzlamtm          = COALESCE(B.zzlamtm, A.zzlamtm)
-      ,zzlamus          = COALESCE(B.zzlamus, A.zzlamus)
-      ,itark            = COALESCE(B.itark,   A.itark)
-      ,zztrecd          = COALESCE(B.zztrecd, A.zztrecd)
-      ,stawn            = COALESCE(B.stawn,   A.stawn)
-      ,purc_grp_cd      = COALESCE(B.purc_grp_cd, A.purc_grp_cd)
-      ,item_ldtm        = COALESCE(B.item_ldtm,   A.item_ldtm)
-      ,tax_plt_cls      = (SELECT i.tax_cls FROM item i
+public void callEquip(Map<String, Object> param) {
+    boolean oorgOnly = "OORG".equals(param.get("target"));   // item은 건드리지 않고 item_oorg만 재처리
+    String lastKey = null;
+
+    while (true) {
+        Map<String, Object> q = new HashMap<>(param);
+        q.put("pageSize", PAGE_SIZE);
+        q.put("lastKey", lastKey);
+
+        String nextKey = apiSapmdEquipRepository.selectEquipPageLastKey(q);
+        if (nextKey == null) break;
+
+        txTemplate.executeWithoutResult(s -> {
+            if (!oorgOnly) {
+                apiSapmdEquipRepository.mergeEquipBatch(q);      // item이 먼저 있어야 tax_plt_cls가 채워짐
+            }
+            apiSapmdEquipRepository.mergeEquipOorgBatch(q);
+        });
+        lastKey = nextKey;
+    }
+}
