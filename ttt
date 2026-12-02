@@ -1,22 +1,413 @@
-public void callMatl(Map<String, Object> param) {
-    boolean oorgOnly = "OORG".equals(param.get("target"));   // item은 건드리지 않고 item_oorg만 재처리
-    String lastKey = null;
+package smartsuite.app.api.inbound.sapmd.equipment.service;
 
-    while (true) {
-        Map<String, Object> q = new HashMap<>(param);
-        q.put("pageSize", PAGE_SIZE);
-        q.put("lastKey", lastKey);
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
-        String nextKey = apiSapmdModelRepository.selectMatlPageLastKey(q);
-        if (nextKey == null) break;
+import org.apache.commons.lang3.StringUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
 
+import smartsuite.app.api.inbound.sapmd.equipment.model.CHARASGN;
+import smartsuite.app.api.inbound.sapmd.equipment.model.CLASSASGN;
+import smartsuite.app.api.inbound.sapmd.equipment.model.DESC;
+import smartsuite.app.api.inbound.sapmd.equipment.model.EQUIPROOT;
+import smartsuite.app.api.inbound.sapmd.equipment.model.MATL;
+import smartsuite.app.api.inbound.sapmd.equipment.model.PLNT;
+import smartsuite.app.api.inbound.sapmd.equipment.model.UNIT;
+import smartsuite.app.api.inbound.sapmd.equipment.repository.ApiSapmdEquipRepository;
+import smartsuite.app.api.inbound.sapmd.modelMaster.repository.ApiSapmdModelRepository;
+import smartsuite.app.common.shared.service.SharedService;
+
+@Service
+public class ApiSapmdEquipService {
+	private static final Logger LOG = LoggerFactory.getLogger(ApiSapmdEquipService.class);
+	
+    @Autowired
+	private ApiSapmdEquipRepository apiSapmdEquipRepository;
+    
+    @Autowired
+    private ApiSapmdModelRepository apiSapmdModelRepository;
+    
+    @Autowired
+	private SharedService sharedService;
+
+    @Autowired
+    private TransactionTemplate txTemplate;
+    
+    public void sendEquip(EQUIPROOT equip) {
+		LOG.debug("D4MDZ0300 equip master InterFace Start");
+//		List<Map<String,Object>> resultList = new ArrayList<Map<String,Object>>();
+
+		//try{ //try {} catch() {} 제거 : 오류 발생시 XI에서 해당 오류를 인지하기 위함 : 2012.10.10 11:29 hongjin.jang
+		if(equip.getMatl() == null){
+			LOG.debug("D4MDZ0300 model master is Null");
+		}else{
+			LOG.debug("D4MDZ0300 model master Size : " + equip.getMatl().length);
+		}
+		
+		MATL[] matlList = equip.getMatl();
+		
+//		Map<String,Object> daoParam = new HashMap<String, Object>();
+		Map<String,Object> map = new HashMap<String, Object>();
+		
+		for(int i = 0; i < matlList.length; i++){
+			try{
+				//반복선언제거Map<String, Object> itemMap = new HashMap<String, Object>();
+				//반복선언제거Map<String,Object> map = new HashMap<String, Object>();
+				//반복선언제거Map<String,Object> daoParam = new HashMap<String, Object>();
+				Map<String, Object> itemMap = new HashMap<String, Object>(); //NOPMD  컬렉션에 ADD 되는 인스턴스:
+				map = new HashMap<String, Object>();//NOPMD 초기화 필요함.
+//				daoParam.clear();
+				String if_doc_id = "";
+				
+				if_doc_id = sharedService.generateDocumentNumber("IF");
+				
+				// I/F 데이터 
+				MATL matlMap = matlList[i];
+				itemMap.put("if_doc_id",  	if_doc_id); 
+				itemMap.put("matnr",                matlMap.getMatnr());     //자재
+				itemMap.put("mbrsh",                matlMap.getMbrsh());     //산업부문
+				itemMap.put("mtart",                matlMap.getMtart());     //자재유형
+				itemMap.put("lvorm",                matlMap.getLvorm());     //삭제 지시자
+				itemMap.put("meins",                matlMap.getMeins());     //기본단위
+				itemMap.put("matkl",                matlMap.getMatkl());     //자재그룹
+				itemMap.put("bismt",                matlMap.getBismt());     //기존 자재번호
+				itemMap.put("spart",                matlMap.getSpart());     //제품군
+				itemMap.put("labor",                matlMap.getLabor());     //실험실/설계실
+				itemMap.put("prdha",                matlMap.getPrdha());     //제품계층구조
+				itemMap.put("mstae",                matlMap.getMstae());     //플랜트간 자재상태
+				itemMap.put("mstde",                matlMap.getMstde());     //효력시작일
+				itemMap.put("brgew",                matlMap.getBrgew());     //총중량
+				itemMap.put("gewei",                matlMap.getGewei());     //중량단위
+				itemMap.put("laeng",                matlMap.getLaeng());     //
+				itemMap.put("breit",                matlMap.getBreit());     //
+				itemMap.put("hoehe",                matlMap.getHoehe());     //
+				itemMap.put("meabm",                matlMap.getMeabm());     //
+				itemMap.put("ntgew",                matlMap.getNtgew());     //순중량
+				itemMap.put("volum",                matlMap.getVolum());     //볼륨
+				itemMap.put("voleh",                matlMap.getVoleh());     //부피단위
+				itemMap.put("groes",                matlMap.getGroes());     //크기/치수
+				itemMap.put("ean11",                matlMap.getEan11());     //EAN/UPC
+				itemMap.put("numtp",                matlMap.getNumtp());     //EAN 범주
+				itemMap.put("magrv",                matlMap.getMagrv());     //포장재그룹
+				itemMap.put("vhart",                matlMap.getVhart());     //Packaging mat. type
+				itemMap.put("zzmmtyp",              matlMap.getZzmmtyp());   //
+				itemMap.put("zzname",               matlMap.getZzname());    //모델명
+				itemMap.put("zzspec",               matlMap.getZzspec());    //모델사양
+				itemMap.put("zzdesc",               matlMap.getZzdesc());    //조합사양
+				itemMap.put("zzregdt",              matlMap.getZzregdt());   //생성 일자
+				itemMap.put("zzregtm",              matlMap.getZzregtm());   //생성 시간
+				itemMap.put("zzregus",              matlMap.getZzregus());   //생성자
+				itemMap.put("zzappdt",              matlMap.getZzappdt());   //
+				itemMap.put("zzapptm",              matlMap.getZzapptm());   //
+				itemMap.put("zzappus",              matlMap.getZzappus());   //
+				itemMap.put("zzlamdt",              matlMap.getZzlamdt());   //최종 변경 일자
+				itemMap.put("zzlamtm",              matlMap.getZzlamtm());   //최종 변경 시간 
+				itemMap.put("zzlamus",              matlMap.getZzlamus());   //최종 수정자
+				itemMap.put("zzprflg",              matlMap.getZzprflg());   //
+				itemMap.put("mtpos_mara",           matlMap.getMtposMara());//일반 품목범주그룹
+				itemMap.put("normt",                matlMap.getNormt());     //산업표준내역
+	            itemMap.put("wrkst",                matlMap.getWrkst());     //기본자재
+				itemMap.put("profl",                matlMap.getProfl());     //DG indicator profile
+				itemMap.put("kzumw",                matlMap.getKzumw());     //Environmentally rlvt
+				itemMap.put("ihivi",                matlMap.getIhivi());     //Highly Viscous
+				itemMap.put("iloos",                matlMap.getIloos());     //In Bulk/Liquid
+				itemMap.put("zeinr",                matlMap.getZeinr());     //Document
+				itemMap.put("kzkfg",                matlMap.getKzkfg());     //Material is configurable
+	
+				// 20260727 신규 필드 추가
+				itemMap.put("zzdatuvM", matlMap.getZzdatuvM());
+				itemMap.put("zzvalto", matlMap.getZzvalto());
+				itemMap.put("zzlkmat", matlMap.getZzlkmat());
+				itemMap.put("bstme", matlMap.getBstme());
+				itemMap.put("zztaklv", matlMap.getZztaklv());
+				itemMap.put("zzehsyn", matlMap.getZzehsyn());
+				itemMap.put("mfrnr", matlMap.getMfrnr());
+				itemMap.put("mfrpn", matlMap.getMfrpn());
+				itemMap.put("zzmdlnr", matlMap.getZzmdlnr());
+				
+				map.putAll(itemMap);
+	
+				apiSapmdEquipRepository.insertIF_D4MDZ0300_MATL(map);
+				
+				// 플랜트를 확인하여 S1/PM 분기
+				boolean isS1MaterialIncluded = false;
+				boolean isPmMaterialIncluded = false;
+				
+				if(matlMap.getPlnt() != null){
+					for (PLNT plntMap : matlMap.getPlnt()) {
+						isS1MaterialIncluded = isS1MaterialIncluded || plntMap.getWerks().equals("LYA0") || plntMap.getWerks().equals("VYA0");
+						isPmMaterialIncluded = isPmMaterialIncluded || plntMap.getWerks().equals("PYA0");
+					}
+				}
+				
+//				if(isPmMaterialIncluded == false){
+				if(isS1MaterialIncluded == true){
+					if(matlMap.getDesc() == null){
+						LOG.debug("empty if statements");					
+					}else{
+						DESC[] descList = matlMap.getDesc();
+						map = new HashMap<String, Object>(); //NOPMD  컬렉션에 ADD 되는 인스턴스:
+						
+						for(int j = 0; j < descList.length; j++){
+//							Map<String,Object> item = new HashMap<String,Object>(); //NOPMD  컬렉션에 ADD 되는 인스턴스:
+							//반복선언제거map = new HashMap<String, Object>();
+							map = new HashMap<String, Object>();//NOPMD 초기화 필요함.
+							if_doc_id = "";
+							
+							if_doc_id = sharedService.generateDocumentNumber("IF");
+							
+							map.put("if_doc_id", if_doc_id);
+							map.put("matnr", itemMap.get("matnr")); //20260727: 하위 테이블 자재코드 추가
+							map.put("spras", descList[j].getSpras());
+							map.put("maktx", descList[j].getMaktx());
+							itemMap.put("maktx", descList[j].getMaktx());
+//							map.put("param", item);
+		
+							apiSapmdEquipRepository.insertIF_D4MDZ0300_MATLDESC(map);
+							
+//							resultList.add(item);
+						}
+//						itemMap.put("DESC", resultList);
+					}
+					
+//					resultList = new ArrayList<Map<String,Object>>(); //NOPMD  컬렉션에 ADD 되는 인스턴스:
+					
+					if(matlMap.getClassasgn() == null){
+						LOG.debug("empty if statements");				
+					}else{
+						CLASSASGN[] classasgnList = matlMap.getClassasgn();
+		
+						for(int j = 0; j < classasgnList.length; j++){
+//							Map<String,Object> item = new HashMap<String,Object>(); //NOPMD  컬렉션에 ADD 되는 인스턴스:
+							map = new HashMap<String, Object>();//NOPMD 초기화 필요함.
+							if_doc_id = "";
+							
+							if_doc_id = sharedService.generateDocumentNumber("IF");
+							
+							map.put("if_doc_id", if_doc_id);
+							map.put("matnr", itemMap.get("matnr")); //20260727: 하위 테이블 자재코드 추가
+							map.put("class", classasgnList[j].getClass());
+							map.put("klart", classasgnList[j].getKlart());
+							
+//							map.put("param", item);
+		
+							apiSapmdEquipRepository.insertIF_D4MDZ0300_MATLCLASSASGN(map);
+							
+//							resultList.add(item);
+						}
+//						itemMap.put("CLASSASGN", resultList);
+					}
+//					resultList = new ArrayList<Map<String,Object>>();//NOPMD  컬렉션에 ADD 되는 인스턴스
+		
+					if(matlMap.getCharasgn() == null){
+						LOG.debug("empty if statements");					
+					}else{
+						CHARASGN[] charasgnList = matlMap.getCharasgn();
+						itemMap.put("serial_yn", "N");
+
+						for(int j = 0; j < charasgnList.length; j++){
+//							Map<String,Object> item = new HashMap<String,Object>();//NOPMD  컬렉션에 ADD 되는 인스턴스
+							map = new HashMap<String, Object>();//NOPMD 초기화 필요함.
+							if_doc_id = "";
+							
+							if_doc_id = sharedService.generateDocumentNumber("IF");
+							
+							map.put("if_doc_id", if_doc_id);
+							map.put("matnr", itemMap.get("matnr")); //20260727: 하위 테이블 자재코드 추가
+							map.put("class", charasgnList[j].getClass());
+							map.put("klart", charasgnList[j].getKlart());
+							map.put("atnam", charasgnList[j].getAtnam());
+							map.put("atwrt", charasgnList[j].getAtwrt());
+							map.put("atflv", charasgnList[j].getAtflv());
+							map.put("atawe", charasgnList[j].getAtawe());
+							map.put("atflb", charasgnList[j].getAtflb());
+							map.put("ataw1", charasgnList[j].getAtaw1());
+							//MDG(박경인 차장)요청으로 모델 품목에 대한 기기이력대상체크로직 추가함.
+							if("MCT00060".equals(map.get("atnam")) && "M1".equals(map.get("atwrt"))){
+								itemMap.put("serial_yn", "Y");
+							}
+							//MDG(박경인 차장)요청으로 부품 품목에 대한 기기이력대상체크로직 추가함.
+							if("PCT00145".equals(map.get("atnam")) && "P1".equals(map.get("atwrt"))){
+								itemMap.put("serial_yn", "Y");
+							}
+							if("ECT00034".equals(map.get("atnam")) && "E1".equals(map.get("atwrt"))){
+								itemMap.put("serial_yn", "Y");
+							}
+//							map.put("param", item);
+		
+							apiSapmdEquipRepository.insertIF_D4MDZ0300_MATLCHARASGN(map);
+							
+//							resultList.add(item);
+						}
+						
+//						itemMap.put("CHARASGN", resultList);
+					}
+//					resultList = new ArrayList<Map<String,Object>>();//NOPMD  컬렉션에 ADD 되는 인스턴스
+					
+					if(matlMap.getUnit() == null){
+						LOG.debug("empty if statements");				
+					}else{
+						UNIT[] unitList = matlMap.getUnit();
+		
+						for(int j = 0; j < unitList.length; j++){
+//							Map<String,Object> item = new HashMap<String,Object>();//NOPMD  컬렉션에 ADD 되는 인스턴스:
+							map = new HashMap<String, Object>();//NOPMD 초기화 필요함.
+							if_doc_id = "";
+							
+							if_doc_id = sharedService.generateDocumentNumber("IF");
+							
+							map.put("if_doc_id", if_doc_id);
+							map.put("matnr", itemMap.get("matnr")); //20260727: 하위 테이블 자재코드 추가
+							map.put("meinh", unitList[j].getMeinh());
+							map.put("umrez", unitList[j].getUmrez());
+							map.put("umren", unitList[j].getUmren());
+							map.put("laeng", unitList[j].getLaeng());
+							map.put("breit", unitList[j].getBreit());
+							map.put("hoehe", unitList[j].getHoehe());
+							map.put("meabm", unitList[j].getMeabm());
+							map.put("volum", unitList[j].getVolum());
+							map.put("voleh", unitList[j].getVoleh());
+							map.put("brgew", unitList[j].getBrgew());
+							map.put("gewei", unitList[j].getGewei());
+							
+//							map.put("param", item);
+		
+							apiSapmdEquipRepository.insertIF_D4MDZ0300_MATLUNIT(map);
+							
+//							resultList.add(item);
+						}
+//						itemMap.put("UNIT", resultList);
+					}
+//					resultList = new ArrayList<Map<String,Object>>();//NOPMD 초기화 필요함.
+					
+					if(matlMap.getPlnt() == null){
+						LOG.debug("empty if statements");					
+					}else{
+						PLNT[] plntList = matlMap.getPlnt();
+		
+						for(int j = 0; j < plntList.length; j++){
+							map = new HashMap<String, Object>();//NOPMD 초기화 필요함.
+							if_doc_id = "";
+							
+							if_doc_id = sharedService.generateDocumentNumber("IF");
+							
+							map.put("if_doc_id", if_doc_id);
+							map.put("matnr", itemMap.get("matnr")); //20260727: 하위 테이블 자재코드 추가
+							map.put("werks", plntList[j].getWerks());
+							map.put("mmsta", plntList[j].getMmsta());
+							map.put("mmstd", plntList[j].getMmstd());
+							map.put("zzmtarp", plntList[j].getZzmtarp());
+							map.put("zzprflg", plntList[j].getZzprflg());
+							map.put("zzregdt", plntList[j].getZzregdt());
+							map.put("zzregtm", plntList[j].getZzregtm());
+							map.put("zzregus", plntList[j].getZzregus());
+							map.put("zzlamdt", plntList[j].getZzlamdt());
+							map.put("zzlamtm", plntList[j].getZzlamtm());
+							map.put("zzlamus", plntList[j].getZzlamus());
+							map.put("itark", plntList[j].getItark());
+
+							// 20260727 신규 필드 추가
+							map.put("lvorm", plntList[j].getLvorm());
+							map.put("ekgrp", plntList[j].getEkgrp());
+							map.put("plifz", plntList[j].getPlifz());
+							map.put("zzehsby", plntList[j].getZzehsby());
+							map.put("zzehsdt", plntList[j].getZzehsdt());
+							map.put("zzehsrs", plntList[j].getZzehsrs());
+							map.put("zztrecd", plntList[j].getZztrecd());
+							map.put("stawn", plntList[j].getStawn());
+							
+//							map.put("param", item);
+		
+							apiSapmdEquipRepository.insertIF_D4MDZ0300_MATLPLNT(map);
+							
+//							resultList.add(item);
+						}
+//						itemMap.put("PLNT", resultList);
+					}
+					
+					
+					if(StringUtils.isNotEmpty((String) itemMap.get("matnr"))) {
+						apiSapmdEquipRepository.mergeEquip(itemMap);
+						
+						if(matlMap.getPlnt() != null){
+							for(PLNT plnt : matlMap.getPlnt()){
+								map = new HashMap<String, Object>();//NOPMD 초기화 필요함.
+								
+								Map<String, Object> itemPltMap = new HashMap<String, Object>();
+								
+								itemPltMap.put("item_cd",         		itemMap.get("matnr"));    // 품목코드
+								
+								itemPltMap.put("plant_cd",        		plnt.getWerks());    // 플랜트 코드(물류센터)
+								itemPltMap.put("del_yn",         		"X".equals(plnt.getLvorm()) ? "Y" : "N");
+								itemPltMap.put("plant_mat_status",  	"DA".equals(plnt.getMmsta()) ? "P" : plnt.getMmsta());    // 플랜트 상태
+								itemPltMap.put("mmstd", 				plnt.getMmstd()); //Valid from
+								itemPltMap.put("zzmtarp", 				plnt.getZzmtarp()); //Plant Material Type
+								itemPltMap.put("zzprflg", 				plnt.getZzprflg()); //Update Check Flag
+								itemPltMap.put("zzregdt", 				plnt.getZzregdt()); //Registered Date
+								itemPltMap.put("zzregtm", 				plnt.getZzregtm()); //Registered Time
+								itemPltMap.put("zzregus", 				plnt.getZzregus()); //Registered User
+								itemPltMap.put("zzlamdt", 				plnt.getZzlamdt()); //Last Modified Date
+								itemPltMap.put("zzlamtm", 				plnt.getZzlamtm()); //Last Modified Time
+								itemPltMap.put("zzlamus", 				plnt.getZzlamus()); //Last Modified User
+								
+								itemPltMap.put("purc_grp_cd",			plnt.getEkgrp()); //Purchasing Group
+								itemPltMap.put("item_ldtm",				plnt.getPlifz()); //Planned Delivery Time in Days
+								itemPltMap.put("zztrecd", 				plnt.getZztrecd()); //Tree Code Type
+								itemPltMap.put("itark", 				plnt.getItark()); //Indicator: Military goods
+								itemPltMap.put("stawn", 				plnt.getStawn()); //Commodity Code
+								
+								List<String> oorgCds = apiSapmdModelRepository.selectItemOorgCdList(plnt.getWerks());
+								for(String oorgCd : oorgCds) {
+									itemPltMap.put("oorg_cd", oorgCd);
+									apiSapmdModelRepository.mergeItemOorg(itemPltMap);
+								}
+								
+							}
+						}
+					}
+				}
+			}catch(Exception e){
+				LOG.debug("D4_MDZ_0300 인터페이스 도중 에러 발생");
+//				resultList = new ArrayList<Map<String,Object>>(); //NOPMD 초기화 필요함.
+				e.printStackTrace();
+				LOG.debug("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
+
+			}
+		}
+	}
+    
+    private static final int PAGE_SIZE = 1000;
+
+    public void callEquip(Map<String, Object> param) {
+//    	if("OORG".equals(param.get("target"))) {
+//			txTemplate.executeWithoutResult(s -> {
+//				apiSapmdEquipRepository.mergeEquipOorgBatch(param);
+//		    });
+//			return;
+//		}
+    	
+        String lastKey = null;
+        while (true) {
+            Map<String, Object> q = new HashMap<>(param);
+            q.put("pageSize", PAGE_SIZE);
+            q.put("lastKey", lastKey);
+
+            String nextKey = apiSapmdEquipRepository.selectEquipPageLastKey(q);
+            if (nextKey == null) break;
+
+            txTemplate.executeWithoutResult(s -> {
+            	apiSapmdEquipRepository.mergeEquipBatch(q);
+            });
+            lastKey = nextKey;
+        }
+        
         txTemplate.executeWithoutResult(s -> {
-            if (!oorgOnly) {
-                apiSapmdModelRepository.mergeModelVdNameBatch(q);
-                apiSapmdModelRepository.mergeModelBatch(q);      // item이 먼저 있어야 tax_plt_cls가 채워짐
-            }
-            apiSapmdModelRepository.mergeModelOorgBatch(q);
-        });
-        lastKey = nextKey;
+        	apiSapmdEquipRepository.mergeEquipOorgBatch(param);
+	    });
     }
 }
