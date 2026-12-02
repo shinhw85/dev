@@ -1,5 +1,149 @@
-server {
-  listen 8081;
-  location /ozserver/ { proxy_pass http://81.181.68.111:8080/oz/; }
-  location /          { proxy_pass http://host.docker.internal:8080; }
-}
+<insert id="mergeItemPlt">
+	/*	apiSapmdEquipStage.mergeItemPlt :	*/
+		MERGE INTO ESMMPLT MPLT
+		USING (SELECT CASE WHEN LENGTH(#{p.item_cd}) > 12 THEN
+					    SUBSTR(#{p.item_cd}, 9)
+					ELSE
+					    #{p.item_cd}
+					END AS ITEM_CD,
+     	            #{p.plant_cd} AS PLANT_CD
+		      ) A
+		   ON (
+		   		  MPLT.ITEM_CD = A.ITEM_CD
+		      AND MPLT.PLANT_CD = A.PLANT_CD
+		      )
+		 WHEN MATCHED THEN
+		 	UPDATE SET
+		 		<if test="p.ld_time != null">
+		 		LD_TIME 			 = #{p.ld_time}::numeric,
+		 		</if>
+				DEL_YN				 = #{p.del_yn},
+				PLANT_MAT_STATUS	 = CASE WHEN #{p.plant_mat_status} = 'DA' THEN 'P' ELSE #{p.plant_mat_status} END,
+				REGR_ID				 = #{p.regr_id},
+				REG_DTTM			 = TO_TIMESTAMP(#{p.reg_dttm},'YYYYMMDDHH24MISS')::timestamp,
+				MODR_ID				 = #{p.modr_id},
+				MOD_DTTM			 = TO_TIMESTAMP(#{p.mod_dttm},'YYYYMMDDHH24MISS')::timestamp,
+				<if test="p.purc_grp_cd != null">
+				PURC_GRP_CD			 = #{p.purc_grp_cd},
+				</if>
+				<if test="p.zztrecd != null">
+				ZZTRECD			 	 = #{p.zztrecd},
+				</if>
+				MTARP			 	 = #{p.mtarp},
+				ZZPRFLG			 	 = #{p.zzprflg},
+				<if test="p.stawn != null">
+				STAWN			 	 = #{p.stawn},
+				</if>
+				MMSTD			 	 = #{p.mmstd},
+				<if test="p.zztrtyp != null">
+				ZZTRTYP			 	 = #{p.zztrtyp},
+				</if>
+				<if test="p.zzbklas != null">
+				ZZBKLAS			 	 = #{p.zzbklas},
+				</if>
+				<if test="p.itark != null">
+				ITARK				 = #{p.itark},
+				</if>
+<!-- 				MIN_PURC_QNT_APP	 = #{p.min_purc_qnt_app}, -->
+<!-- 				ROUND_VALUE			 = #{p.round_value}, -->
+<!-- 				MIN_PURC_QNT_NOT_APP = #{p.min_purc_qnt_not_app}, -->
+<!-- 				ROUND_VALUE2		 = #{p.round_value2}, -->
+<!-- 				PURC_TYPE			 = #{p.purc_type}, -->
+<!-- 				ITEM_TYP			 = #{p.item_typ}, -->
+				TAX_PLT_CLS          = (SELECT TAX_CLS FROM item WHERE ITEM_CD = #{p.item_cd})
+		 WHEN NOT MATCHED THEN
+		 	INSERT
+		 	   (TEN_ID,
+				PLANT_CD,             -- 플랜트코드       
+				ITEM_CD,              -- 품목코드
+				<if test="p.ld_time != null">
+				LD_TIME,
+				</if>
+				DEL_YN,
+				PLANT_MAT_STATUS,
+				regr_id,
+				reg_dttm,
+				modr_id,
+				mod_dttm,
+				<if test="p.purc_grp_cd != null">
+				PURC_GRP_CD,
+				</if>
+				<if test="p.zztrecd != null">
+				ZZTRECD,
+				</if>
+				MTARP,	
+				ZZPRFLG,	
+				<if test="p.stawn != null">
+				STAWN,	
+				</if>
+				MMSTD,
+				<if test="p.zztrtyp != null">
+				ZZTRTYP,	
+				</if>
+				<if test="p.zzbklas != null">
+				ZZBKLAS,	
+				</if>
+				<if test="p.itark != null">
+				ITARK,
+				</if>
+<!-- 				MIN_PURC_QNT_APP, -->
+<!-- 				ROUND_VALUE, -->
+<!-- 				MIN_PURC_QNT_NOT_APP, -->
+<!-- 				ROUND_VALUE2, -->
+<!-- 				PURC_TYPE, -->
+<!-- 				ITEM_TYP, -->
+				OORG_CD,
+				TAX_PLT_CLS
+				)
+			VALUES(
+				#{g.tenant},
+				#{p.plant_cd},               
+				 (SELECT
+					CASE WHEN LENGTH(#{p.item_cd}) > 12 THEN
+					    SUBSTR(#{p.item_cd}, 9)
+					ELSE
+					    #{p.item_cd}
+					END
+		         ),            
+		        <if test="p.ld_time != null">
+				#{p.ld_time}::numeric,
+				</if>                          
+				#{p.del_yn},                     
+				CASE WHEN #{p.plant_mat_status} = 'DA' THEN 'P' ELSE #{p.plant_mat_status} END,            
+				#{p.regr_id},                           
+				TO_TIMESTAMP(#{p.reg_dttm},'YYYYMMDDHH24MISS')::timestamp,                       
+				#{p.modr_id},             
+				TO_TIMESTAMP(#{p.mod_dttm},'YYYYMMDDHH24MISS')::timestamp,
+				<if test="p.purc_grp_cd != null">          			       
+				#{p.purc_grp_cd},    
+				</if>
+				<if test="p.zztrecd != null">          			       
+				#{p.zztrecd},
+				</if>   
+				#{p.mtarp},  
+				#{p.zzprflg},
+				<if test="p.stawn != null">
+				#{p.stawn},  
+				</if>
+				#{p.mmstd},  
+				<if test="p.zztrtyp != null">
+				#{p.zztrtyp},
+				</if>
+				<if test="p.zzbklas != null">
+				#{p.zzbklas},
+				</if>
+				<if test="p.itark != null">
+				#{p.itark},
+				</if>
+<!-- 				#{p.min_purc_qnt_app},                  -->
+<!-- 				#{p.round_value},                 -->
+<!-- 				#{p.min_purc_qnt_not_app},           -->
+<!-- 				#{p.round_value2},                      -->
+<!-- 				#{p.purc_type},                     -->
+<!-- 				#{p.item_typ}, -->
+ 				(SELECT OORG_CD
+					  FROM OORG
+				 WHERE OUNIT_CD = 'IO' AND ORG_TYP_CD = 'PLANT' AND LOGIC_ORG_CD = #{p.plant_cd}),
+				(SELECT TAX_CLS FROM item WHERE ITEM_CD = #{p.item_cd})
+			)                        
+	</insert>
