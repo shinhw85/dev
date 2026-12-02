@@ -1,58 +1,9 @@
-<insert id="mergeItemPltFromIf" parameterType="map">
-/* apiSapmdModel.mergeItemPltFromIf : IF_D4MDZ0100_MATLPLNT -> ESMMPLT 페이지 단위 머지 */
-  MERGE INTO ESMMPLT MPLT
-  USING (
-    SELECT d.item_cd, d.plant_cd,
-           CASE WHEN d.lvorm = 'X' THEN 'Y' ELSE 'N' END                  AS del_yn,
-           CASE WHEN d.mmsta = 'DA' THEN 'P' ELSE d.mmsta END             AS plant_mat_status,
-           d.zzregus                                                       AS regr_id,
-           TO_TIMESTAMP(NULLIF(d.zzregdt || d.zzregtm, ''), 'YYYYMMDDHH24MISS')::timestamp AS reg_dttm,
-           d.zzlamus                                                       AS modr_id,
-           TO_TIMESTAMP(NULLIF(d.zzlamdt || d.zzlamtm, ''), 'YYYYMMDDHH24MISS')::timestamp AS mod_dttm,
-           d.zzmtarp AS mtarp, d.zzprflg, d.mmstd, d.itark,
-           (SELECT TAX_CLS FROM item WHERE ITEM_CD = d.item_cd_raw)        AS tax_plt_cls,
-           (SELECT OORG_CD FROM OORG
-             WHERE OUNIT_CD = 'IO' AND ORG_TYP_CD = 'PLANT'
-               AND LOGIC_ORG_CD = d.plant_cd)                              AS oorg_cd
-    FROM (
-      SELECT DISTINCT ON (t.item_cd, t.plant_cd) t.*
-      FROM (
-        SELECT CASE WHEN LENGTH(matnr) > 12 THEN SUBSTR(matnr, 9) ELSE matnr END AS item_cd,
-               matnr AS item_cd_raw, werks AS plant_cd,
-               lvorm, mmsta, mmstd, zzmtarp, zzprflg,
-               zzregdt, zzregtm, zzregus, zzlamdt, zzlamtm, zzlamus, itark, if_doc_id
-          FROM IF_D4MDZ0100_MATLPLNT
-         WHERE ten_id = #{g.tenant}
-           AND matnr IN
-           <foreach collection="p.matnrs" item="m" open="(" separator="," close=")">#{m}</foreach>
-      ) t
-      ORDER BY t.item_cd, t.plant_cd, t.if_doc_id DESC
-    ) d
-  ) A
-  ON (MPLT.ITEM_CD = A.item_cd AND MPLT.PLANT_CD = A.plant_cd)
-  WHEN MATCHED THEN
-    UPDATE SET
-      DEL_YN           = A.del_yn,
-      PLANT_MAT_STATUS = A.plant_mat_status,
-      REGR_ID          = A.regr_id,
-      REG_DTTM         = A.reg_dttm,
-      MODR_ID          = A.modr_id,
-      MOD_DTTM         = A.mod_dttm,
-      MTARP            = A.mtarp,
-      ZZPRFLG          = A.zzprflg,
-      MMSTD            = A.mmstd,
-      ITARK            = COALESCE(A.itark, MPLT.ITARK),
-      TAX_PLT_CLS      = A.tax_plt_cls
-  WHEN NOT MATCHED THEN
-    INSERT (TEN_ID, PLANT_CD, ITEM_CD, DEL_YN, PLANT_MAT_STATUS,
-            regr_id, reg_dttm, modr_id, mod_dttm,
-            MTARP, ZZPRFLG, MMSTD, ITARK, OORG_CD, TAX_PLT_CLS)
-    VALUES (#{g.tenant}, A.plant_cd, A.item_cd, A.del_yn, A.plant_mat_status,
-            A.regr_id, A.reg_dttm, A.modr_id, A.mod_dttm,
-            A.mtarp, A.zzprflg, A.mmstd, A.itark, A.oorg_cd, A.tax_plt_cls)
-</insert>
-
-FROM IF_D4MDZ0100_MATLPLNT
-WHERE ten_id = #{g.tenant}
-  AND matnr IS NOT NULL AND matnr <> ''
-  <if test="p.from_dttm != null">AND reg_dttm &gt;= #{p.from_dttm}::timestamp</if>
+CASE WHEN d.zzregdt ~ '^[0-9]{8}$' AND d.zzregdt <> '00000000'
+     THEN TO_TIMESTAMP(d.zzregdt || LEFT(d.zzregtm, 6), 'YYYYMMDDHH24MISS')::timestamp
+     ELSE #{g.now}::timestamp
+END AS reg_dttm,
+d.zzlamus AS modr_id,
+CASE WHEN d.zzlamdt ~ '^[0-9]{8}$' AND d.zzlamdt <> '00000000'
+     THEN TO_TIMESTAMP(d.zzlamdt || LEFT(d.zzlamtm, 6), 'YYYYMMDDHH24MISS')::timestamp
+     ELSE #{g.now}::timestamp
+END AS mod_dttm,
