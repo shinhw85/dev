@@ -1,187 +1,234 @@
-public void batchApprovalStatusDetail(HashMap<String, Object> param) {
-		List<Map<String, Object>> ingApvlList = approvalRepository.selectApprovedListForBatch(param);
-		Map<String, Object> resultMap = new HashMap<>();
-		if(ingApvlList.size() > 0) {
-			resultMap = approvalKnoxSubmit.approvalStatusUpdateDetail(ingApvlList);
-			String result = resultMap.get("result").toString();
-			
-			if(!"success".equals(result)){
-				throw new CommonException(ErrorCode.FAIL);
-			}else {
-				DateTimeFormatter dtf = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
-				String dateTime = LocalDateTime.now().format(dtf);
-				LOG.debug("====batchApprovalStatus 결재 상태 조회 배치 완료. 작업 일시 : " + dateTime +" ====");
-			}
-		}else {
-			LOG.debug("대상 데이터 없음");
-		}
-	}
+// ============================================================
+// 1) ApprovalStatusProcessor.java (신규 빈) - 건별 독립 트랜잭션
+// ============================================================
+@Service
+public class ApprovalStatusProcessor {
 
+    private static final Logger LOG = LoggerFactory.getLogger(ApprovalStatusProcessor.class);
+
+    @Autowired private ObjectMapper objectMapper;
+    @Autowired private ApprovalRepository approvalRepository;
+    @Autowired private ApprovalLineRepository approvalLineRepository;
+    @Autowired private ApprovalFactory factory;   // 기존 factory 타입에 맞게 변경
+
+    /**
+     * 결재 1건 처리. 예외는 삼키지 않고 던져서 해당 건만 롤백한다.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW, rollbackFor = Exception.class)
+    public void processOne(Map<String, Object> apvl, Map<String, Object> dataMap) throws Exception {
+
+        List<Map<String, Object>> aplnsList = objectMapper.convertValue(
+                dataMap.get("aplns"), new TypeReference<List<Map<String, Object>>>() {});
+
+        // ---------- 결재선 처리 ----------
+        List<Map<String, Object>> aprvLineList = approvalLineRepository.findListApprovalLine(apvl);
+
+        aplnsList.sort(
+                Comparator.comparingInt((Map<String, Object> m) -> Integer.parseInt((String) m.get("seq")))
+                        .thenComparing(m -> (String) m.get("actPrssDt"),
+                                Comparator.comparing((String d) -> d == null || d.isEmpty())
+                                        .thenComparing(Comparator.naturalOrder())));
+
+        boolean isCurrAprvTarget = false;
+
+        for (Map<String, Object> aplnsMap : aplnsList) {
+            int seq = Integer.parseInt((String) aplnsMap.get("seq"));
+            if (seq == 0) {
+                continue; // 상신자 pass
+            }
+
+            String aplnStatsCode = (String) aplnsMap.get("aplnStatsCode"); // 미결(0),결재(1),반려(2),전결(3),자동결재(5)
+            String epid  = (String) aplnsMap.get("epId");
+            String eml   = (String) aplnsMap.get("emailAddress");
+            String usrId = (String) aplnsMap.get("userId");
+
+            String apvllnApvlResCcd = "";
+            switch (aplnStatsCode == null ? "" : aplnStatsCode) {
+                case "1":
+                case "3":
+                case "5":
+                    apvllnApvlResCcd = ApprovalConst.APPROVAL_LINE_STS_APPROVED;
+                    break;
+                case "2":
+                    apvllnApvlResCcd = ApprovalConst.APPROVAL_LINE_STS_RETURN;
+                    break;
+                default:
+                    break;
+            }
+            if ("9".equals(aplnsMap.get("role"))) {
+                apvllnApvlResCcd = ApprovalConst.APPROVAL_LINE_STS_READING;
+            }
+
+            // 결재순서 + 결재결과가 다른 결재선 후보 추출 → EPID, 이메일, USR_ID 순으로 사용자 특정
+            final String resCcdFinal = apvllnApvlResCcd;
+            Predicate<Map<String, Object>> base = r ->
+                    (seq + 1) == ((Number) r.get("apvlln_sort")).intValue()
+                            && !resCcdFinal.equals(r.get("apvlln_apvl_res_ccd"));
+
+            List<Map<String, Object>> candidates = aprvLineList.stream()
+                    .filter(base)
+                    .collect(Collectors.toList());
+
+            Map<String, Object> aprvLine = findByKey(candidates, "epid", epid);
+            if (aprvLine == null) aprvLine = findByKey(candidates, "eml", eml);
+            if (aprvLine == null) aprvLine = findByKey(candidates, "usr_id", usrId);
+
+            // 이전 순번에서 결재되어 다음 순번이 현재 결재자 (null 방어 추가)
+            if (isCurrAprvTarget) {
+                if (aprvLine != null) {
+                    approvalLineRepository.updateApprovalLineCurrentY(aprvLine);
+                    approvalLineRepository.updateApprovalLineCurrentN(aprvLine);
+                }
+                isCurrAprvTarget = false;
+            }
+
+            if (apvllnApvlResCcd.isEmpty() || aprvLine == null) {
+                continue;
+            }
+
+            aprvLine.put("apvlln_apvl_res_ccd", apvllnApvlResCcd);
+            aprvLine.put("apvl_opn", aplnsMap.get("opinion"));
+            aprvLine.put("apvl_dttm", getDatetime(aplnsMap.get("actPrssDt")));
+            approvalLineRepository.updateApprovalResultInfoByApprovalLine(aprvLine);
+
+            // 기존 코드 그대로 유지. 단, STS 상수와 LINE_STS 값을 비교하고 있어 의도 확인 필요
+            if (ApprovalConst.APPROVAL_STS_APPROVED.equals(apvllnApvlResCcd)) {
+                isCurrAprvTarget = true;
+            }
+        }
+
+        // ---------- 결재상태 값 변환 ----------
+        // 암호화실패(-3),암호화중(-2),예약상신(-1),보류(0),진행중(1),완결(2),반려(3),상신취소(4),전결(5),후완결(6)
+        String status = (String) dataMap.get("status");
+        String apvlStsCcd = "";
+
+        LOG.info("상태값 확인 (status) : {}", status);
+
+        switch (status == null ? "" : status) {
+            case "2":
+            case "5":
+            case "6":
+                apvlStsCcd = ApprovalConst.APPROVAL_STS_APPROVED;
+                break;
+            case "3":
+                apvlStsCcd = ApprovalConst.APPROVAL_STS_RETURN;
+                break;
+            case "4":
+                apvlStsCcd = ApprovalConst.APPROVAL_STS_CANCEL;
+                break;
+            default:
+                break;
+        }
+        LOG.info("상태값 확인 (apvlStsCcd) : {}", apvlStsCcd);
+
+        // ---------- 변경할 상태값이 있으면 후처리 ----------
+        if (apvlStsCcd != null && !apvlStsCcd.isEmpty()) {
+            apvl.put("apvl_sts_ccd", apvlStsCcd);
+
+            approvalRepository.updateApprovalStatus(apvl);
+            LOG.info("updateApprovalStatus 실행완료");
+
+            // 업무 후처리 (같은 트랜잭션 → 실패 시 상태 업데이트도 함께 롤백)
+            factory.afterApprovalProcessing(
+                    (String) apvl.get("apvl_typ_ccd"), (String) apvl.get("task_uuid"), apvlStsCcd);
+            LOG.info("업무 후처리 실행완료");
+        }
+    }
+
+    // ----- ApprovalKnoxSubmit에 있던 private 메서드는 여기로 이동 -----
+    private Map<String, Object> findByKey(List<Map<String, Object>> list, String key, Object value) {
+        if (value == null) return null;
+        for (Map<String, Object> m : list) {
+            if (value.equals(m.get(key))) return m;
+        }
+        return null;
+    }
+
+    // getDatetime(Object) 도 기존 구현 그대로 이 클래스로 이동
+}
+
+
+// ============================================================
+// 2) ApprovalKnoxSubmit.java - approvalStatusUpdateDetail 교체
+//    (REST 호출은 트랜잭션 밖, DB 처리만 processor에 위임)
+// ============================================================
+@Autowired
+private ApprovalStatusProcessor approvalStatusProcessor;
 
 public Map<String, Object> approvalStatusUpdateDetail(List<Map<String, Object>> ingApvlList) {
-		LOG.debug("=============ApprovalKnoxSubmit approvalStatusUpdateDetail in====================");
-		Map<String, Object> resultMap = new HashMap<>();
-		RestfulInput input = new RestfulInput();
+    LOG.debug("ApprovalKnoxSubmit approvalStatusUpdateDetail in");
 
-		// 1. Header
-		Map<String, String> headerMap = new HashMap<>();
-		headerMap.put("System-ID", systemId);
-		headerMap.put("Content-Type", MediaType.APPLICATION_JSON.toString());
-	    input.setHeaders(headerMap);
+    Map<String, String> headerMap = new HashMap<>();
+    headerMap.put("System-ID", systemId);
+    headerMap.put("Content-Type", MediaType.APPLICATION_JSON.toString());
 
-	    Map<String, String> pathMap = new HashMap<>();
-	    for(Map<String, Object> apvl : ingApvlList) {
-	    	String apInfId = (String) apvl.get("apinfid");
-	    	//2. path 파라미터
-	    	pathMap = new HashMap<>();
-	    	pathMap.put("apInfId", apInfId);
-	    	input.setPathParameters(pathMap);
-	    	
-	    	
-	    	RestfulOutput output = executeService.executeRestfulReactiveBlocking("KNOX_APPROVAL_STATUS_DETAIL", input, ExecutionLevel.Production);
-			LOG.debug("=============output.getStatusCode()====================     :    " + output.getStatusCode());
-			LOG.debug("=============output.toString()====================     :    " + output.toString());
-			
-			try {
-		        if(output.getStatusCode() == 200) {
-		        	/** 성공 */
-                    resultMap = output.getBodyAsMap();
-                    resultMap.put("knoxStsCode", output.getStatusCode());
-                    
-                    LOG.info("결재 상황 조회 : result={}, data={}", resultMap.get("result"), resultMap.get("data"));
-                    
-                    Map<String, Object> dataMap = objectMapper.convertValue(resultMap.get("data"), new TypeReference<Map<String,Object>>(){});
-                    List<Map<String, Object>> aplnsList = objectMapper.convertValue(dataMap.get("aplns"), new TypeReference<List<Map<String,Object>>>(){});
-                    
-                    // 결재선 처리
-                    List<Map<String, Object>> aprvLineList = approvalLineRepository.findListApprovalLine(apvl);
-                    
-                    aplnsList.sort(
-                    		Comparator.comparingInt((Map<String, Object> m) -> Integer.parseInt((String) m.get("seq")))
-                    		.thenComparing(m -> (String) m.get("actPrssDt"),
-                    				Comparator.comparing((String d) -> d == null || d.isEmpty())
-                    				.thenComparing(Comparator.naturalOrder())
-                    		)
-                    );
-                    Boolean isCurrAprvTarget = false;
-                    for(Map<String, Object> aplnsMap : aplnsList){
-                    	int seq = Integer.parseInt((String) aplnsMap.get("seq"));
-                    	// 상신자 pass
-                    	if(seq == 0) {
-                    		continue;
-                    	}
-                    	
-                    	String aplnStatsCode = (String) aplnsMap.get("aplnStatsCode"); //미결(0),결재(1),반려(2),전결(3),자동결재(5)
-                    	String epid = (String) aplnsMap.get("epId");
-                    	String eml = (String) aplnsMap.get("emailAddress");
-                    	String usrId = (String) aplnsMap.get("userId");
-                    	
-                    	String apvllnApvlResCcd = "";
-                    	switch(aplnStatsCode) {
-	                      case "1":
-	                      case "3":
-	                      case "5":
-	                    	  apvllnApvlResCcd = ApprovalConst.APPROVAL_LINE_STS_APPROVED;
-	                          break;
-	                          
-	                      case "2":
-	                    	  apvllnApvlResCcd = ApprovalConst.APPROVAL_LINE_STS_RETURN;
-	                          break;
-	                          
-	                      default:
-	                          break;
-                    	}
-                    	if("9".equals(aplnsMap.get("role"))) {
-                    		apvllnApvlResCcd = ApprovalConst.APPROVAL_LINE_STS_READING;
-                    	}
-                    	
-                    	// 결재순서, 결재선 결재 결과를 확인하여 업데이트할 결재선 정보를 추출
-                    	// EPID, 이메일, USR_ID순으로 확인하여 사용자를 특정 
-                    	final String apvllnApvlResCcdFinal = apvllnApvlResCcd;
-                    	Predicate<Map<String, Object>> base = r ->
-		                        (seq + 1) == ((Number) r.get("apvlln_sort")).intValue()
-		                        && !apvllnApvlResCcdFinal.equals(r.get("apvlln_apvl_res_ccd"));
-		
-		                List<Map<String, Object>> candidates = aprvLineList.stream()
-		                        .filter(base)
-		                        .collect(Collectors.toList());
-		
-		                Map<String, Object> aprvLine = findByKey(candidates, "epid", epid);
-		                if (aprvLine == null) aprvLine = findByKey(candidates, "eml", eml);
-		                if (aprvLine == null) aprvLine = findByKey(candidates, "usr_id", usrId);
-		                
-                    	// 이전 순번에서 결재가 되어 다음 순번이 현재 결재자 설정 
-                    	if(isCurrAprvTarget) {
-                    		approvalLineRepository.updateApprovalLineCurrentY(aprvLine);
-                    		approvalLineRepository.updateApprovalLineCurrentN(aprvLine);
-                    		isCurrAprvTarget = false;
-                    	}
-                    	
-                    	if("".equals(apvllnApvlResCcd) || aprvLine == null) {
-                    		continue;
-                    	}
-                    	
-                    	aprvLine.put("apvlln_apvl_res_ccd", apvllnApvlResCcd);
-                    	aprvLine.put("apvl_opn", aplnsMap.get("opinion"));
-                    	aprvLine.put("apvl_dttm", getDatetime(aplnsMap.get("actPrssDt")));
-                    	approvalLineRepository.updateApprovalResultInfoByApprovalLine(aprvLine);
-                    	
-                    	if(ApprovalConst.APPROVAL_STS_APPROVED.equals(apvllnApvlResCcd)) {
-                    		isCurrAprvTarget = true;
-                    	}
-                    }
-                    
-                    // 결재상태 값 변환
-                    // 암호화실패(-3),암호화중(-2), 예약상신(-1),보류(0),진행중(1),완결(2),반려(3),상신취소(4),전결(5),후완결(6)
-                    
-                    String status = (String)dataMap.get("status");
-                    String apvlStsCcd = "";
-                    
-                    LOG.info("상태값 확인 (status) : " + status);
-                    
-                    switch(status) {
-//                        case "1":
-//                            break;
-                        case "2":
-                        case "5":
-                        case "6":
-                            apvlStsCcd = ApprovalConst.APPROVAL_STS_APPROVED;
-                            break;
-                            
-                        case "3":
-                            apvlStsCcd = ApprovalConst.APPROVAL_STS_RETURN;
-                            break;
-                            
-                        case "4":
-                            apvlStsCcd = ApprovalConst.APPROVAL_STS_CANCEL;
-                            break;
-                            
-                        default:
-                            break;
-                    }
-                    LOG.info("상태값 확인 (apvlStsCcd) : " + apvlStsCcd);
-                    
-                    // 변경 할상태값이 있다면, 후처리 진행한다.
-                    if(apvlStsCcd != null && apvlStsCcd != "") {
-                        apvl.put("apvl_sts_ccd", apvlStsCcd);
-                        
-                        LOG.info("***************** updateApprovalStatus 실행전 *************************");
-                        approvalRepository.updateApprovalStatus(apvl);
-                        LOG.info("***************** updateApprovalStatus 실행완료 *************************");
+    int success = 0;
+    int fail = 0;
+    List<String> failIds = new ArrayList<>();
 
-                        //업무 후 처리 Bean을 가져온 뒤 관련 Bean 내에 있는 후 처리 프로세스 진행 ( 상태 코드에 따라 결재상태 프로세스 진행 )
-                        factory.afterApprovalProcessing((String)apvl.get("apvl_typ_ccd"), (String)apvl.get("task_uuid"), apvlStsCcd);
-                        LOG.info("***************** 업무 후처리 실행완료 *************************");
-                    }
-		        }else {
-		            /** 실패 */
-		        	LOG.info("결재 상태 조회 실패");
-		        	resultMap.put("knoxStsCode", output.getStatusCode());
-		        }
-	        } catch (Exception e) {
-	            e.printStackTrace();
-	        }
-		}
-		
-		return resultMap;
-	}
+    for (Map<String, Object> apvl : ingApvlList) {
+        String apInfId = (String) apvl.get("apinfid");
+        try {
+            RestfulInput input = new RestfulInput();   // 건별 새로 생성
+            input.setHeaders(headerMap);
+            input.setPathParameters(Map.of("apInfId", apInfId));
+
+            RestfulOutput output = executeService.executeRestfulReactiveBlocking(
+                    "KNOX_APPROVAL_STATUS_DETAIL", input, ExecutionLevel.Production);
+
+            LOG.debug("apInfId={}, statusCode={}", apInfId, output.getStatusCode());
+
+            if (output.getStatusCode() != 200) {
+                LOG.info("결재 상태 조회 실패 apInfId={}, status={}", apInfId, output.getStatusCode());
+                fail++;
+                failIds.add(apInfId);
+                continue;
+            }
+
+            Map<String, Object> body = output.getBodyAsMap();
+            LOG.info("결재 상황 조회 : apInfId={}, result={}", apInfId, body.get("result"));
+
+            Map<String, Object> dataMap = objectMapper.convertValue(
+                    body.get("data"), new TypeReference<Map<String, Object>>() {});
+
+            approvalStatusProcessor.processOne(apvl, dataMap);   // 건별 독립 트랜잭션
+            success++;
+
+        } catch (Exception e) {
+            LOG.error("결재 상태 처리 실패 apInfId={}", apInfId, e);
+            fail++;
+            failIds.add(apInfId);
+        }
+    }
+
+    Map<String, Object> resultMap = new HashMap<>();
+    resultMap.put("result", fail == 0 ? "success" : "fail");
+    resultMap.put("successCount", success);
+    resultMap.put("failCount", fail);
+    resultMap.put("failIds", failIds);
+    return resultMap;
+}
+
+
+// ============================================================
+// 3) 호출부 - @Transactional 붙이지 말 것 (REST 호출 중 커넥션 점유 방지)
+// ============================================================
+public void batchApprovalStatusDetail(HashMap<String, Object> param) {
+    List<Map<String, Object>> ingApvlList = approvalRepository.selectApprovedListForBatch(param);
+
+    if (ingApvlList == null || ingApvlList.isEmpty()) {
+        LOG.debug("대상 데이터 없음");
+        return;
+    }
+
+    Map<String, Object> resultMap = approvalKnoxSubmit.approvalStatusUpdateDetail(ingApvlList);
+
+    String dateTime = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"));
+    LOG.info("==== batchApprovalStatus 결재 상태 조회 배치 완료. 작업 일시: {}, 성공: {}, 실패: {}, 실패ID: {} ====",
+            dateTime, resultMap.get("successCount"), resultMap.get("failCount"), resultMap.get("failIds"));
+
+    // 실패가 있어도 성공 건은 이미 커밋됨. 알림/재시도가 필요하면 여기서 처리
+    if (!"success".equals(resultMap.get("result"))) {
+        LOG.warn("일부 결재 상태 처리 실패 - 다음 스케줄에서 재조회됩니다.");
+    }
+}
