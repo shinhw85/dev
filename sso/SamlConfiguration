@@ -1,11 +1,16 @@
 package smartsuite.config.security;
 
+import java.io.IOException;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.userdetails.UserDetailsChecker;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -23,6 +28,9 @@ import org.springframework.security.saml2.provider.service.registration.RelyingP
 import org.springframework.security.saml2.provider.service.registration.RelyingPartyRegistrationRepository;
 import org.springframework.security.saml2.provider.service.registration.RelyingPartyRegistrations;
 
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import smartsuite.security.authentication.AuthenticationUrlRequestManager;
 import smartsuite.security.authentication.SsoAuthenticationFailureHandler;
 import smartsuite.security.userdetails.DefaultUserDetailsService;
@@ -38,6 +46,8 @@ import smartsuite.security.userdetails.DefaultUserDetailsService;
  */
 @Configuration
 public class SamlConfiguration {
+
+	private static final Logger LOG = LoggerFactory.getLogger(SamlConfiguration.class);
 
 	public static final String REGISTRATION_ID = "idp";
 	/** IdP가 POST 하는 ACS 경로 (CSRF 예외 대상) */
@@ -66,7 +76,21 @@ public class SamlConfiguration {
 	 */
 	@Bean("samlAuthenticationFailureHandler")
 	public SsoAuthenticationFailureHandler samlAuthenticationFailureHandler() {
-		SsoAuthenticationFailureHandler handler = new SsoAuthenticationFailureHandler();
+		SsoAuthenticationFailureHandler handler = new SsoAuthenticationFailureHandler() {
+			@Override
+			public void onAuthenticationFailure(HttpServletRequest request, HttpServletResponse response,
+					AuthenticationException exception) throws IOException, ServletException {
+				// 실패 원인 확인용 로그 (Saml2 에러코드 포함)
+				if (exception instanceof Saml2AuthenticationException) {
+					Saml2Error error = ((Saml2AuthenticationException) exception).getSaml2Error();
+					LOG.error("SAML 로그인 실패 - errorCode=[{}], description=[{}]",
+							error.getErrorCode(), error.getDescription(), exception);
+				} else {
+					LOG.error("SAML 로그인 실패 - {}", exception.getMessage(), exception);
+				}
+				super.onAuthenticationFailure(request, response, exception);
+			}
+		};
 		handler.setDefaultFailureUrl(AuthenticationUrlRequestManager.DEFAULT_BUYER_LOGIN_FAIL_PAGE);
 		return handler;
 	}
