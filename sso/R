@@ -1,0 +1,71 @@
+package smartsuite.config.security;
+
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+import org.springframework.security.saml2.core.Saml2ParameterNames;
+import org.springframework.security.saml2.provider.service.authentication.AbstractSaml2AuthenticationRequest;
+import org.springframework.security.saml2.provider.service.web.Saml2AuthenticationRequestRepository;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+
+/**
+ * SAML 인증 요청(AuthnRequest)을 세션 대신 서버 메모리에 RelayState 를 키로 보관한다.
+ *
+ * 기본 구현(HttpSession)은 IdP 에서 돌아오는 cross-site POST 에 세션 쿠키가 실리지 않으면
+ * 인증 요청을 찾지 못해 invalid_in_response_to 로 실패한다. (예: 로컬 http://localhost ↔ IdP)
+ * IdP 는 POST 시 RelayState 를 그대로 돌려주므로 이를 키로 사용하면 쿠키에 의존하지 않는다.
+ *
+ * 주의: 단일 WAS 메모리 저장이다. WAS 가 여러 대(세션 클러스터링 없이)라면 로그인 요청과 ACS 응답이
+ * 서로 다른 서버로 가면 실패하므로 sticky session 이 필요하거나 DB/캐시 저장으로 바꿔야 한다.
+ */
+public class RelayStateSaml2AuthenticationRequestRepository
+		implements Saml2AuthenticationRequestRepository<AbstractSaml2AuthenticationRequest> {
+
+	/** 인증 요청 보관 시간 (10분) */
+	private static final long TTL_MILLIS = 10 * 60 * 1000L;
+
+	private record Entry(AbstractSaml2AuthenticationRequest authnRequest, long expiresAt) {
+	}
+
+	private final Map<String, Entry> store = new ConcurrentHashMap<>();
+
+	@Override
+	public AbstractSaml2AuthenticationRequest loadAuthenticationRequest(HttpServletRequest request) {
+		purgeExpired();
+		String relayState = request.getParameter(Saml2ParameterNames.RELAY_STATE);
+		if (relayState == null) {
+			return null;
+		}
+		Entry entry = store.get(relayState);
+		return (entry == null || entry.expiresAt() < System.currentTimeMillis()) ? null : entry.authnRequest();
+	}
+
+	@Override
+	public void saveAuthenticationRequest(AbstractSaml2AuthenticationRequest authenticationRequest,
+			HttpServletRequest request, HttpServletResponse response) {
+		purgeExpired();
+		String relayState = authenticationRequest.getRelayState();
+		if (relayState == null) {
+			return;
+		}
+		store.put(relayState, new Entry(authenticationRequest, System.currentTimeMillis() + TTL_MILLIS));
+	}
+
+	@Override
+	public AbstractSaml2AuthenticationRequest removeAuthenticationRequest(HttpServletRequest request,
+			HttpServletResponse response) {
+		String relayState = request.getParameter(Saml2ParameterNames.RELAY_STATE);
+		if (relayState == null) {
+			return null;
+		}
+		Entry entry = store.remove(relayState);
+		return (entry == null || entry.expiresAt() < System.currentTimeMillis()) ? null : entry.authnRequest();
+	}
+
+	private void purgeExpired() {
+		long now = System.currentTimeMillis();
+		store.values().removeIf(e -> e.expiresAt() < now);
+	}
+}
