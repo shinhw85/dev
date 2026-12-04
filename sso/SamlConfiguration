@@ -47,7 +47,8 @@ import smartsuite.security.userdetails.DefaultUserDetailsService;
  *
  * 선택 프로퍼티 (securityProperties, 없으면 기본값)
  *  - security.saml.idp-metadata     : IdP 메타데이터 위치
- *  - security.saml.userid-attribute : 로그인 ID가 담긴 assertion 속성명 (기본 userid), 비우면 NameID
+ *  - security.saml.userid-attribute : 로그인 ID가 담긴 assertion 속성명 (기본 userid)
+ *                                     NameID 를 쓰려면 NAMEID 로 지정 (빈 값은 기본값 userid 로 처리됨)
  */
 @Configuration
 public class SamlConfiguration {
@@ -144,11 +145,14 @@ public class SamlConfiguration {
 			Saml2Authentication base = defaultConverter.convert(token);
 			Saml2AuthenticatedPrincipal principal = (Saml2AuthenticatedPrincipal) base.getPrincipal();
 
-			String loginId = (userIdAttribute == null || userIdAttribute.isBlank())
+			String loginId = (userIdAttribute == null || "NAMEID".equalsIgnoreCase(userIdAttribute))
 					? principal.getName()
 					: principal.getFirstAttribute(userIdAttribute);
 
 			if (loginId == null || loginId.isBlank()) {
+				// 원인 확인용 로그: assertion 에 실제로 내려온 NameID 와 속성 (개인정보 포함 가능, 확인 후 제거)
+				LOG.error("SAML assertion 에서 사용자 식별값을 찾지 못함 - 설정 속성=[{}], NameID=[{}], 속성 목록=[{}]",
+						userIdAttribute, principal.getName(), principal.getAttributes());
 				throw new Saml2AuthenticationException(
 						new Saml2Error(Saml2ErrorCodes.INVALID_ASSERTION, "SAML assertion에 사용자 식별값이 없습니다."));
 			}
