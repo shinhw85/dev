@@ -1,1 +1,1 @@
-q
+SAML assertion 에서 사용자 식별값을 찾지 못함 - 설정 속성=[userid], NameID=[join.cho], 속성 목록=[{}]
