@@ -1,1 +1,9 @@
-SAML assertion 에서 사용자 식별값을 찾지 못함 - 설정 속성=[userid], NameID=[join.cho], 속성 목록=[{}]
+URL
+SSO 로그인 진입
+/saml2/authenticate/srm
+ACS (IdP가 POST)
+/login/saml2/sso/srm
+SP 메타데이터
+/saml2/service-provider-metadata/srm
+SP Entity ID
+{baseUrl}/saml2/service-provider-metadata/srm
