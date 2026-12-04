@@ -47,22 +47,22 @@ import smartsuite.security.userdetails.DefaultUserDetailsService;
  *
  * 선택 프로퍼티 (securityProperties, 없으면 기본값)
  *  - security.saml.idp-metadata     : IdP 메타데이터 위치
- *  - security.saml.userid-attribute : 로그인 ID가 담긴 assertion 속성명 (기본 userid)
- *                                     NameID 를 쓰려면 NAMEID 로 지정 (빈 값은 기본값 userid 로 처리됨)
+ *  - security.saml.userid-attribute : 로그인 ID로 쓸 값 (기본 NAMEID = assertion 의 NameID)
+ *                                     속성을 쓰려면 속성명 지정 (예: userid, loginid)
  */
 @Configuration
 public class SamlConfiguration {
 
 	private static final Logger LOG = LoggerFactory.getLogger(SamlConfiguration.class);
 
-	public static final String REGISTRATION_ID = "idp";
+	public static final String REGISTRATION_ID = "srm";
 	/** IdP가 POST 하는 ACS 경로 (CSRF 예외 대상) */
 	public static final String ACS_PATH = "/login/saml2/sso/" + REGISTRATION_ID;
 
 	@Value("#{securityProperties['security.saml.idp-metadata'] ?: 'classpath:saml/dev-iam.s1.co.kr.metadata.xml'}")
 	private String idpMetadataLocation;
 
-	@Value("#{securityProperties['security.saml.userid-attribute'] ?: 'userid'}")
+	@Value("#{securityProperties['security.saml.userid-attribute'] ?: 'NAMEID'}")
 	private String userIdAttribute;
 
 	@Bean
