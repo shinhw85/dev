@@ -47,6 +47,8 @@ import smartsuite.security.userdetails.DefaultUserDetailsService;
  *
  * 선택 프로퍼티 (securityProperties, 없으면 기본값)
  *  - security.saml.idp-metadata     : IdP 메타데이터 위치
+ *  - security.saml.sp-base-url      : SP 외부 접속 기준 주소 (예: https://IP:포트/컨텍스트, 끝에 / 없이).
+ *                                     비우면 요청 기준 {baseUrl} 사용. 프록시/L4 뒤에서 http 로 잡힐 때 지정
  *  - security.saml.userid-attribute : 로그인 ID로 쓸 값 (기본 NAMEID = assertion 의 NameID)
  *                                     속성을 쓰려면 속성명 지정 (예: userid, loginid)
  */
@@ -62,16 +64,22 @@ public class SamlConfiguration {
 	@Value("#{securityProperties['security.saml.idp-metadata'] ?: 'classpath:saml/dev-iam.s1.co.kr.metadata.xml'}")
 	private String idpMetadataLocation;
 
+	@Value("#{securityProperties['security.saml.sp-base-url'] ?: ''}")
+	private String spBaseUrl;
+
 	@Value("#{securityProperties['security.saml.userid-attribute'] ?: 'NAMEID'}")
 	private String userIdAttribute;
 
 	@Bean
 	public RelyingPartyRegistrationRepository relyingPartyRegistrationRepository() throws Exception {
+		// 값이 있으면 고정 주소 사용(프록시 뒤에서 scheme 이 http 로 잡히는 문제 회피), 없으면 요청 기준
+		String baseUrl = (spBaseUrl == null || spBaseUrl.isBlank()) ? "{baseUrl}" : spBaseUrl.trim().replaceAll("/+$", "");
+
 		RelyingPartyRegistration registration = RelyingPartyRegistrations
 				.fromMetadataLocation(idpMetadataLocation)
 				.registrationId(REGISTRATION_ID)
-				.entityId("{baseUrl}/saml2/service-provider-metadata/{registrationId}")
-				.assertionConsumerServiceLocation("{baseUrl}/login/saml2/sso/{registrationId}")
+				.entityId(baseUrl + "/saml2/service-provider-metadata/{registrationId}")
+				.assertionConsumerServiceLocation(baseUrl + "/login/saml2/sso/{registrationId}")
 				.build();
 		return new InMemoryRelyingPartyRegistrationRepository(registration);
 	}
