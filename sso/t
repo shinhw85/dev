@@ -1,9 +1,1 @@
-URL
-SSO 로그인 진입
-/saml2/authenticate/srm
-ACS (IdP가 POST)
-/login/saml2/sso/srm
-SP 메타데이터
-/saml2/service-provider-metadata/srm
-SP Entity ID
-{baseUrl}/saml2/service-provider-metadata/srm
+security.saml.sp-base-url = https://81.181.33.51/
