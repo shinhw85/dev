@@ -43,9 +43,6 @@ import smartsuite.security.userdetails.DefaultUserDetailsService;
 /**
  * SAML2 SSO (SP 역할) 설정
  *
- * 리소스 (src/main/resources/saml/): IdP 메타데이터
- *
- * 선택 프로퍼티 (securityProperties, 없으면 기본값)
  *  - security.saml.idp-metadata     : IdP 메타데이터 위치
  *  - security.saml.sp-base-url      : SP 외부 접속 기준 주소 (예: https://IP:포트/컨텍스트, 끝에 / 없이).
  *                                     비우면 요청 기준 {baseUrl} 사용. 프록시/L4 뒤에서 http 로 잡힐 때 지정
@@ -61,13 +58,13 @@ public class SamlConfiguration {
 	/** IdP가 POST 하는 ACS 경로 (CSRF 예외 대상) */
 	public static final String ACS_PATH = "/login/saml2/sso/" + REGISTRATION_ID;
 
-	@Value("#{securityProperties['security.saml.idp-metadata'] ?: 'classpath:saml/dev-iam.s1.co.kr.metadata.xml'}")
+	@Value("#{globalProperties['security.saml.idp-metadata'] ?: 'classpath:saml/dev-iam.s1.co.kr.metadata.xml'}")
 	private String idpMetadataLocation;
 
-	@Value("#{securityProperties['security.saml.sp-base-url'] ?: ''}")
+	@Value("#{globalProperties['security.saml.sp-base-url'] ?: ''}")
 	private String spBaseUrl;
 
-	@Value("#{securityProperties['security.saml.userid-attribute'] ?: 'NAMEID'}")
+	@Value("#{globalProperties['security.saml.userid-attribute'] ?: 'NAMEID'}")
 	private String userIdAttribute;
 
 	@Bean
@@ -159,8 +156,8 @@ public class SamlConfiguration {
 
 			if (loginId == null || loginId.isBlank()) {
 				// 원인 확인용 로그: assertion 에 실제로 내려온 NameID 와 속성 (개인정보 포함 가능, 확인 후 제거)
-				LOG.error("SAML assertion 에서 사용자 식별값을 찾지 못함 - 설정 속성=[{}], NameID=[{}], 속성 목록=[{}]",
-						userIdAttribute, principal.getName(), principal.getAttributes());
+				LOG.error("SAML assertion 에서 사용자 식별값을 찾지 못함");
+//				LOG.error("SAML assertion 에서 사용자 식별값을 찾지 못함 - 설정 속성=[{}], NameID=[{}], 속성 목록=[{}]", userIdAttribute, principal.getName(), principal.getAttributes());
 				throw new Saml2AuthenticationException(
 						new Saml2Error(Saml2ErrorCodes.INVALID_ASSERTION, "SAML assertion에 사용자 식별값이 없습니다."));
 			}
@@ -177,7 +174,7 @@ public class SamlConfiguration {
 			UserDetailsChecker preAuthenticationChecks, Saml2Authentication saml) {
 		UserDetails user;
 		try {
-			user = userDetailsService.loadUserByUsername(loginId);
+			user = userDetailsService.loadUserByUsername(loginId.toUpperCase()); //협력포털에서 확인하기 위해 대문자로 변환하여 전달
 		} catch (UsernameNotFoundException e) {
 			throw new Saml2AuthenticationException(
 					new Saml2Error("user_not_found", "SSO 사용자가 시스템에 등록되어 있지 않습니다: " + loginId), e);
