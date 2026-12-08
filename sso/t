@@ -1,1 +1,204 @@
-security.saml.sp-base-url = https://81.181.33.51/
+package smartsuite.config.security;
+
+import java.io.IOException;
+import java.util.UUID;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.core.convert.converter.Converter;
+import org.springframework.security.authentication.AbstractAuthenticationToken;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.core.userdetails.UserDetailsChecker;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.security.saml2.core.Saml2Error;
+import org.springframework.security.saml2.core.Saml2ErrorCodes;
+import org.springframework.security.saml2.provider.service.authentication.OpenSaml5AuthenticationProvider;
+import org.springframework.security.saml2.provider.service.authentication.OpenSaml5AuthenticationProvider.ResponseToken;
+import org.springframework.security.saml2.provider.service.authentication.Saml2AuthenticatedPrincipal;
+import org.springframework.security.saml2.provider.service.authentication.Saml2Authentication;
+import org.springframework.security.saml2.provider.service.authentication.Saml2AuthenticationException;
+import org.springframework.security.saml2.provider.service.authentication.AbstractSaml2AuthenticationRequest;
+import org.springframework.security.saml2.provider.service.registration.InMemoryRelyingPartyRegistrationRepository;
+import org.springframework.security.saml2.provider.service.registration.RelyingPartyRegistration;
+import org.springframework.security.saml2.provider.service.registration.RelyingPartyRegistrationRepository;
+import org.springframework.security.saml2.provider.service.registration.RelyingPartyRegistrations;
+import org.springframework.security.saml2.provider.service.web.Saml2AuthenticationRequestRepository;
+import org.springframework.security.saml2.provider.service.web.authentication.OpenSaml5AuthenticationRequestResolver;
+import org.springframework.security.saml2.provider.service.web.authentication.Saml2AuthenticationRequestResolver;
+
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import smartsuite.security.authentication.AuthenticationUrlRequestManager;
+import smartsuite.security.authentication.SsoAuthenticationFailureHandler;
+import smartsuite.security.userdetails.DefaultUserDetailsService;
+
+/**
+ * SAML2 SSO (SP 역할) 설정
+ *
+ * 리소스 (src/main/resources/saml/): IdP 메타데이터
+ *
+ * 선택 프로퍼티 (securityProperties, 없으면 기본값)
+ *  - security.saml.idp-metadata     : IdP 메타데이터 위치
+ *  - security.saml.sp-base-url      : SP 외부 접속 기준 주소 (예: https://IP:포트/컨텍스트, 끝에 / 없이).
+ *                                     비우면 요청 기준 {baseUrl} 사용. 프록시/L4 뒤에서 http 로 잡힐 때 지정
+ *  - security.saml.sp-entity-id     : SP Entity ID. IdP 에 등록된 값과 정확히 같아야 함 (예: 도메인 형태 문자열).
+ *                                     비우면 {sp-base-url}/saml2/service-provider-metadata/{registrationId}
+ *  - security.saml.userid-attribute : 로그인 ID로 쓸 값 (기본 NAMEID = assertion 의 NameID)
+ *                                     속성을 쓰려면 속성명 지정 (예: userid, loginid)
+ */
+@Configuration
+public class SamlConfiguration {
+
+	private static final Logger LOG = LoggerFactory.getLogger(SamlConfiguration.class);
+
+	public static final String REGISTRATION_ID = "srm";
+	/** IdP가 POST 하는 ACS 경로 (CSRF 예외 대상) */
+	public static final String ACS_PATH = "/login/saml2/sso/" + REGISTRATION_ID;
+
+	@Value("#{securityProperties['security.saml.idp-metadata'] ?: 'classpath:saml/dev-iam.s1.co.kr.metadata.xml'}")
+	private String idpMetadataLocation;
+
+	@Value("#{securityProperties['security.saml.sp-base-url'] ?: ''}")
+	private String spBaseUrl;
+
+	@Value("#{securityProperties['security.saml.sp-entity-id'] ?: ''}")
+	private String spEntityId;
+
+	@Value("#{securityProperties['security.saml.userid-attribute'] ?: 'NAMEID'}")
+	private String userIdAttribute;
+
+	@Bean
+	public RelyingPartyRegistrationRepository relyingPartyRegistrationRepository() throws Exception {
+		// 값이 있으면 고정 주소 사용(프록시 뒤에서 scheme 이 http 로 잡히는 문제 회피), 없으면 요청 기준
+		String baseUrl = (spBaseUrl == null || spBaseUrl.isBlank()) ? "{baseUrl}" : spBaseUrl.trim().replaceAll("/+$", "");
+
+		// IdP 에 등록된 Entity ID 가 URL 형태가 아닐 수 있으므로 지정 가능하게 함
+		String entityId = (spEntityId == null || spEntityId.isBlank())
+				? baseUrl + "/saml2/service-provider-metadata/{registrationId}"
+				: spEntityId.trim();
+
+		RelyingPartyRegistration registration = RelyingPartyRegistrations
+				.fromMetadataLocation(idpMetadataLocation)
+				.registrationId(REGISTRATION_ID)
+				.entityId(entityId)
+				.assertionConsumerServiceLocation(baseUrl + "/login/saml2/sso/{registrationId}")
+				.build();
+		return new InMemoryRelyingPartyRegistrationRepository(registration);
+	}
+
+	/**
+	 * 인증 요청마다 RelayState(UUID)를 생성한다. IdP 가 응답 POST 시 그대로 돌려주며,
+	 * 인증 요청 저장소(세션 쿠키 비의존)가 이 값을 키로 사용한다.
+	 */
+	@Bean("samlAuthenticationRequestResolver")
+	public Saml2AuthenticationRequestResolver samlAuthenticationRequestResolver(
+			RelyingPartyRegistrationRepository relyingPartyRegistrationRepository) {
+		OpenSaml5AuthenticationRequestResolver resolver =
+				new OpenSaml5AuthenticationRequestResolver(relyingPartyRegistrationRepository);
+		resolver.setRelayStateResolver(request -> UUID.randomUUID().toString());
+		return resolver;
+	}
+
+	@Bean("samlAuthenticationRequestRepository")
+	public Saml2AuthenticationRequestRepository<AbstractSaml2AuthenticationRequest> samlAuthenticationRequestRepository() {
+		return new RelayStateSaml2AuthenticationRequestRepository();
+	}
+
+	/**
+	 * SAML 인증 실패 핸들러 (기존 SsoAuthenticationFailureHandler 재사용)
+	 * defaultFailureUrl 을 지정하지 않으면 401 응답만 내려가므로 로그인 실패 페이지로 보낸다.
+	 */
+	@Bean("samlAuthenticationFailureHandler")
+	public SsoAuthenticationFailureHandler samlAuthenticationFailureHandler() {
+		SsoAuthenticationFailureHandler handler = new SsoAuthenticationFailureHandler() {
+			@Override
+			public void onAuthenticationFailure(HttpServletRequest request, HttpServletResponse response,
+					AuthenticationException exception) throws IOException, ServletException {
+				// 실패 원인 확인용 로그 (Saml2 에러코드 포함)
+				if (exception instanceof Saml2AuthenticationException) {
+					Saml2Error error = ((Saml2AuthenticationException) exception).getSaml2Error();
+					LOG.error("SAML 로그인 실패 - errorCode=[{}], description=[{}]",
+							error.getErrorCode(), error.getDescription(), exception);
+				} else {
+					LOG.error("SAML 로그인 실패 - {}", exception.getMessage(), exception);
+				}
+				super.onAuthenticationFailure(request, response, exception);
+			}
+		};
+		handler.setDefaultFailureUrl(AuthenticationUrlRequestManager.DEFAULT_BUYER_LOGIN_FAIL_PAGE);
+		return handler;
+	}
+
+	/**
+	 * SSO 전용 UserDetailsService
+	 * withoutPassword=true : 비밀번호 없이 로그인하므로 비밀번호 만료 여부를 체크하지 않음
+	 * (defaultUserDetailsService 를 그대로 쓰면 비밀번호 만료/미설정 사용자는 SSO 로그인이 막힘)
+	 * 이미 같은 설정의 SSO용 빈이 있으면 그것을 @Qualifier 로 지정해 재사용해도 됨
+	 */
+	@Bean("samlUserDetailsService")
+	public UserDetailsService samlUserDetailsService() {
+		DefaultUserDetailsService service = new DefaultUserDetailsService();
+		service.setWithoutPassword(true);
+		return service;
+	}
+
+	@Bean("samlAuthenticationProvider")
+	public OpenSaml5AuthenticationProvider samlAuthenticationProvider(
+			@Qualifier("samlUserDetailsService") UserDetailsService samlUserDetailsService,
+			@Qualifier("preAuthenticationChecks") UserDetailsChecker preAuthenticationChecks) {
+
+		OpenSaml5AuthenticationProvider provider = new OpenSaml5AuthenticationProvider();
+		Converter<ResponseToken, Saml2Authentication> defaultConverter =
+				OpenSaml5AuthenticationProvider.createDefaultResponseAuthenticationConverter();
+
+		provider.setResponseAuthenticationConverter(token -> {
+			Saml2Authentication base = defaultConverter.convert(token);
+			Saml2AuthenticatedPrincipal principal = (Saml2AuthenticatedPrincipal) base.getPrincipal();
+
+			String loginId = (userIdAttribute == null || "NAMEID".equalsIgnoreCase(userIdAttribute))
+					? principal.getName()
+					: principal.getFirstAttribute(userIdAttribute);
+
+			if (loginId == null || loginId.isBlank()) {
+				// 원인 확인용 로그: assertion 에 실제로 내려온 NameID 와 속성 (개인정보 포함 가능, 확인 후 제거)
+				LOG.error("SAML assertion 에서 사용자 식별값을 찾지 못함 - 설정 속성=[{}], NameID=[{}], 속성 목록=[{}]",
+						userIdAttribute, principal.getName(), principal.getAttributes());
+				throw new Saml2AuthenticationException(
+						new Saml2Error(Saml2ErrorCodes.INVALID_ASSERTION, "SAML assertion에 사용자 식별값이 없습니다."));
+			}
+			return toAppAuthentication(loginId, samlUserDetailsService, preAuthenticationChecks, base);
+		});
+		return provider;
+	}
+
+	/**
+	 * SSO 로그인 ID 로 내부 사용자를 조회해, 폼 로그인 성공 시와 같은 형태의 Authentication 을 만든다.
+	 * (success handler 가 principal 을 UserDetailsProxy 로 캐스팅해 사용하기 때문)
+	 */
+	private AbstractAuthenticationToken toAppAuthentication(String loginId, UserDetailsService userDetailsService,
+			UserDetailsChecker preAuthenticationChecks, Saml2Authentication saml) {
+		UserDetails user;
+		try {
+			user = userDetailsService.loadUserByUsername(loginId);
+		} catch (UsernameNotFoundException e) {
+			throw new Saml2AuthenticationException(
+					new Saml2Error("user_not_found", "SSO 사용자가 시스템에 등록되어 있지 않습니다: " + loginId), e);
+		}
+
+		// 폼 로그인과 동일한 사전 검사 (잠김/사용정지/계정만료, 메시지 포함). 비밀번호 관련 post check 는 SSO 에서 제외
+		preAuthenticationChecks.check(user);
+
+		UsernamePasswordAuthenticationToken auth =
+				UsernamePasswordAuthenticationToken.authenticated(user, null, user.getAuthorities());
+		auth.setDetails(saml.getDetails());
+		return auth;
+	}
+}
