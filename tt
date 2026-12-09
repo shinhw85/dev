@@ -1,4 +1,144 @@
-CREATE INDEX IF NOT EXISTS ix_if0100_matldesc_matnr      ON IF_D4MDZ0100_MATLDESC (ten_id, matnr);
-CREATE INDEX IF NOT EXISTS ix_if0100_matlzappmfr_matnr   ON IF_D4MDZ0100_MATLZAPPMFR (ten_id, matnr);
-CREATE INDEX IF NOT EXISTS ix_if0100_matlcharasgn_matnr  ON IF_D4MDZ0100_MATLCHARASGN (ten_id, matnr);
-CREATE INDEX IF NOT EXISTS ix_if0100_matlplnt_matnr      ON IF_D4MDZ0100_MATLPLNT (ten_id, matnr);
+BEGIN;
+SET LOCAL statement_timeout = 0;
+
+CREATE TEMP TABLE tmp_equip ON COMMIT DROP AS
+SELECT DISTINCT ON (matnr) *
+  FROM IF_D4MDZ0300_MATL
+ WHERE ten_id = 'SONE'
+   AND TO_CHAR(reg_dttm, 'YYYYMMDD') BETWEEN '20261201' AND '20261205'
+   AND COALESCE(matnr, '') <> ''
+ ORDER BY matnr, if_doc_id DESC;
+
+CREATE INDEX ON tmp_equip (matnr);
+ANALYZE tmp_equip;
+
+SELECT COUNT(*) AS target_count FROM tmp_equip;
+
+-- 1) 품목
+MERGE INTO item A
+USING (
+  SELECT m.*,
+         d.maktx,
+         CASE WHEN EXISTS (
+              SELECT 1 FROM IF_D4MDZ0300_MATLCHARASGN c
+               WHERE c.ten_id = m.ten_id AND c.matnr = m.matnr
+                 AND ( (c.atnam = 'MCT00060' AND c.atwrt = 'M1')
+                    OR (c.atnam = 'PCT00145' AND c.atwrt = 'P1')
+                    OR (c.atnam = 'ECT00034' AND c.atwrt = 'E1') )
+         ) THEN 'Y' ELSE 'N' END AS serial_yn
+    FROM tmp_equip m
+    LEFT JOIN LATERAL (
+          SELECT maktx FROM IF_D4MDZ0300_MATLDESC
+           WHERE ten_id = m.ten_id AND matnr = m.matnr
+           ORDER BY spras DESC LIMIT 1) d ON true
+) B
+ON (A.ten_id = 'SONE' AND A.item_cd = B.matnr)
+WHEN MATCHED THEN
+  UPDATE SET
+     item_nm           = B.maktx
+    ,item_simword      = B.zzname
+    ,itemcat_lvl_1_cd  = SUBSTR(B.matkl, 1, 2)
+    ,itemcat_lvl_2_cd  = SUBSTR(B.matkl, 1, 4)
+    ,itemcat_lvl_3_cd  = SUBSTR(B.matkl, 1, 6)
+    ,itemcat_lvl_4_cd  = SUBSTR(B.matkl, 1, 8)
+    ,itemcat_cd        = B.matkl
+    ,item_spec         = B.zzdesc
+    ,uom_ccd           = B.meins
+    ,use_yn            = 'Y'
+    ,sts               = 'U'
+    ,modr_id           = 'MDZ'
+    ,mod_dttm          = now()
+    ,gross_weight      = replace(B.brgew, ',', '')::numeric
+    ,weight_unit       = B.gewei
+    ,net_weight        = replace(B.ntgew, ',', '')::numeric
+    ,volume            = replace(B.volum, ',', '')::numeric
+    ,del_yn            = coalesce(B.lvorm, 'N')
+    ,lngth             = replace(B.laeng, ',', '')::numeric
+    ,wdth              = replace(B.breit, ',', '')::numeric
+    ,hght              = replace(B.hoehe, ',', '')::numeric
+    ,lngth_unit        = B.meabm
+    ,ean_cd            = B.ean11
+    ,mat_typ           = B.mtart
+    ,vol_unit          = B.voleh
+    ,labor             = B.labor
+    ,md_pt_cls         = 'E'
+    ,serial_yn         = B.serial_yn
+WHEN NOT MATCHED THEN
+  INSERT (ten_id, item_cd, item_nm, item_simword,
+          itemcat_lvl_1_cd, itemcat_lvl_2_cd, itemcat_lvl_3_cd, itemcat_lvl_4_cd, itemcat_cd,
+          item_spec, uom_ccd, rep_item_cd_yn, use_yn,
+          regr_id, reg_dttm, modr_id, mod_dttm,
+          gross_weight, weight_unit, net_weight, volume, del_yn,
+          lngth, wdth, hght, lngth_unit, ean_cd, mat_typ, vol_unit,
+          labor, md_pt_cls, serial_yn)
+  VALUES ('SONE', B.matnr, B.maktx, B.zzname,
+          SUBSTR(B.matkl, 1, 2), SUBSTR(B.matkl, 1, 4), SUBSTR(B.matkl, 1, 6), SUBSTR(B.matkl, 1, 8), B.matkl,
+          B.zzdesc, B.meins, 'N', 'Y',
+          'MDZ', now(), 'MDZ', now(),
+          replace(B.brgew, ',', '')::numeric, B.gewei, replace(B.ntgew, ',', '')::numeric,
+          replace(B.volum, ',', '')::numeric, coalesce(B.lvorm, 'N'),
+          replace(B.laeng, ',', '')::numeric, replace(B.breit, ',', '')::numeric,
+          replace(B.hoehe, ',', '')::numeric, B.meabm, B.ean11, B.mtart, B.voleh,
+          B.labor, 'E', B.serial_yn);
+
+-- 2) 품목 운영조직(플랜트)
+MERGE INTO item_oorg A
+USING (
+  SELECT DISTINCT ON (t.item_cd, t.oorg_cd) t.*
+    FROM (
+      SELECT pl.matnr AS item_cd, o.oorg_cd, pl.werks AS plant_cd,
+             CASE WHEN pl.lvorm = 'X' THEN 'Y' ELSE 'N' END       AS del_yn,
+             CASE WHEN pl.mmsta = 'DA' THEN 'P' ELSE pl.mmsta END AS plant_mat_status,
+             pl.mmstd, pl.zzmtarp, pl.zzprflg,
+             pl.zzregdt, pl.zzregtm, pl.zzregus,
+             pl.zzlamdt, pl.zzlamtm, pl.zzlamus,
+             pl.itark, pl.zztrecd, pl.stawn,
+             pl.ekgrp                                             AS purc_grp_cd,
+             NULLIF(pl.plifz::text, '')::numeric                  AS item_ldtm,
+             pl.if_doc_id
+        FROM IF_D4MDZ0300_MATLPLNT pl
+        JOIN LOGIC_ORG l ON l.ten_id = pl.ten_id AND l.org_cd = pl.werks
+                        AND l.use_yn = 'Y' AND l.sts != 'D'
+        JOIN OORG o      ON o.ten_id = l.ten_id AND o.logic_org_cd = l.logic_org_cd
+                        AND o.ounit_cd = 'IO' AND o.sts != 'D'
+       WHERE pl.ten_id = 'SONE'
+         AND pl.matnr IN (SELECT matnr FROM tmp_equip)
+    ) t
+   ORDER BY t.item_cd, t.oorg_cd, t.if_doc_id DESC
+) B
+ON (A.ten_id = 'SONE' AND A.oorg_cd = B.oorg_cd AND A.item_cd = B.item_cd)
+WHEN MATCHED THEN
+  UPDATE SET
+     modr_id = 'MDZ', mod_dttm = now(), sts = 'U'
+    ,del_yn = B.del_yn, plant_cd = B.plant_cd
+    ,plant_mat_status = COALESCE(B.plant_mat_status, A.plant_mat_status)
+    ,mmstd   = COALESCE(B.mmstd,   A.mmstd)
+    ,zzmtarp = COALESCE(B.zzmtarp, A.zzmtarp)
+    ,zzprflg = COALESCE(B.zzprflg, A.zzprflg)
+    ,zzregdt = COALESCE(B.zzregdt, A.zzregdt)
+    ,zzregtm = COALESCE(B.zzregtm, A.zzregtm)
+    ,zzregus = COALESCE(B.zzregus, A.zzregus)
+    ,zzlamdt = COALESCE(B.zzlamdt, A.zzlamdt)
+    ,zzlamtm = COALESCE(B.zzlamtm, A.zzlamtm)
+    ,zzlamus = COALESCE(B.zzlamus, A.zzlamus)
+    ,itark   = COALESCE(B.itark,   A.itark)
+    ,zztrecd = COALESCE(B.zztrecd, A.zztrecd)
+    ,stawn   = COALESCE(B.stawn,   A.stawn)
+    ,purc_grp_cd = COALESCE(B.purc_grp_cd, A.purc_grp_cd)
+    ,item_ldtm   = COALESCE(B.item_ldtm,   A.item_ldtm)
+    ,tax_plt_cls = (SELECT i.tax_cls FROM item i
+                     WHERE i.ten_id = 'SONE' AND i.item_cd = B.item_cd)
+WHEN NOT MATCHED THEN
+  INSERT (ten_id, oorg_cd, item_cd, del_yn, plant_cd, plant_mat_status,
+          mmstd, zzmtarp, zzprflg, zzregdt, zzregtm, zzregus,
+          zzlamdt, zzlamtm, zzlamus, itark, zztrecd, stawn,
+          purc_grp_cd, item_ldtm, tax_plt_cls, sts, regr_id, reg_dttm)
+  VALUES ('SONE', B.oorg_cd, B.item_cd, B.del_yn, B.plant_cd, B.plant_mat_status,
+          B.mmstd, B.zzmtarp, B.zzprflg, B.zzregdt, B.zzregtm, B.zzregus,
+          B.zzlamdt, B.zzlamtm, B.zzlamus, B.itark, B.zztrecd, B.stawn,
+          B.purc_grp_cd, B.item_ldtm,
+          (SELECT i.tax_cls FROM item i WHERE i.ten_id = 'SONE' AND i.item_cd = B.item_cd),
+          'C', 'MDZ', now());
+
+-- COMMIT;
+-- ROLLBACK;
