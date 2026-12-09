@@ -1,21 +1,202 @@
-public void callEquip(Map<String, Object> param) {
-    boolean oorgOnly = "OORG".equals(param.get("target"));   // item은 건드리지 않고 item_oorg만 재처리
-    String lastKey = null;
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+		"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 
-    while (true) {
-        Map<String, Object> q = new HashMap<>(param);
-        q.put("pageSize", PAGE_SIZE);
-        q.put("lastKey", lastKey);
+<mapper namespace="apiSapmdDept">
 
-        String nextKey = apiSapmdEquipRepository.selectEquipPageLastKey(q);
-        if (nextKey == null) break;
-
-        txTemplate.executeWithoutResult(s -> {
-            if (!oorgOnly) {
-                apiSapmdEquipRepository.mergeEquipBatch(q);      // item이 먼저 있어야 tax_plt_cls가 채워짐
-            }
-            apiSapmdEquipRepository.mergeEquipOorgBatch(q);
-        });
-        lastKey = nextKey;
-    }
-}
+	<!-- 	A0_MDZ_0210 Department 테이블 저장-->
+	<insert id="insertIF_A0MDZ0210_DEPTCD" parameterType="map">
+	/*	apiSapmdDept.insertIF_A0MDZ0210_DEPTCD :  A0_MDZ_0210 Department 테이블 저장	*/
+		INSERT INTO if_a0mdz0210_deptcd(
+			 ten_id
+			,IF_DOC_ID
+			,deptcd 
+			,corpcd 
+			,compcd 
+			,pdeptcd 
+			,cccd 
+			,pccd 
+			,bicd 
+			,werks 
+			,bizarea 
+			,gncd 
+			,dhempid 
+			,validfromdt 
+			,validtodt 
+			,deptlvl 
+			,deptposno 
+			,regr_id
+			,reg_dttm
+		)
+		VALUES(
+			#{g.tenant},
+			#{p.if_doc_id},
+			#{p.deptcd},
+			#{p.corpcd},
+			#{p.compcd},
+			#{p.pdeptcd},
+			#{p.cccd},
+			#{p.pccd},
+			#{p.bicd},
+			#{p.werks},
+			#{p.bizarea},
+			#{p.gncd},
+			#{p.dhempid},
+			#{p.validfromdt},
+			#{p.validtodt},
+			#{p.deptlvl},
+			#{p.deptposno},
+			'MDZ',
+			#{g.now}
+		)
+	</insert>
+	
+	<!-- 	A0_MDZ_0210 Department 테이블 저장-->
+	<insert id="insertIF_A0MDZ0210_DEPTCDDEPTNM" parameterType="map">
+	/*	apiSapmdDept.insertIF_A0MDZ0210_DEPTCDDEPTNM :  A0_MDZ_0210 Department의 DEPTNM 테이블 저장	*/
+		INSERT INTO if_a0mdz0210_deptcddeptnm(
+			 ten_id
+			,IF_DOC_ID
+			,deptcd 
+			,corpcd
+			,spras 
+			,deptnm 
+			,regr_id
+			,reg_dttm
+		)
+		VALUES(
+			#{g.tenant},
+			#{p.if_doc_id},
+			#{p.deptcd},
+			#{p.corpcd},
+			#{p.spras},
+			#{p.deptnm},
+			'MDZ',
+			#{g.now}
+		)
+	</insert>
+	
+	<!-- 	A0_MDZ_0210 Department 테이블 저장-->
+	<insert id="insertIF_A0MDZ0210_DEPTCDCOMPNM" parameterType="map">
+	/*	apiSapmdDept.insertIF_A0MDZ0210_DEPTCDCOMPNM :  A0_MDZ_0210 Department의 COMPNM 테이블 저장	*/
+		INSERT INTO if_a0mdz0210_deptcdcompnm(
+			 ten_id
+			,IF_DOC_ID
+			,deptcd 
+			,corpcd
+			,spras 
+			,compnm 
+			,regr_id
+			,reg_dttm
+		)
+		VALUES(
+			#{g.tenant},
+			#{p.if_doc_id},
+			#{p.deptcd},
+			#{p.corpcd},
+			#{p.spras},
+			#{p.compnm},
+			'MDZ',
+			#{g.now}
+		)
+	</insert>
+	
+	<!-- 	A0_MDZ_0210 Department 테이블 저장-->
+	<insert id="insertIF_A0MDZ0210_DEPTCDCORPNM" parameterType="map">
+	/*	apiSapmdDept.insertIF_A0MDZ0210_DEPTCDCORPNM :  A0_MDZ_0210 Department의 CORPNM 테이블 저장	*/
+		INSERT INTO if_a0mdz0210_deptcdcorpnm(
+			 ten_id
+			,IF_DOC_ID
+			,deptcd 
+			,corpcd 
+			,spras 
+			,corpnm 
+			,regr_id
+			,reg_dttm
+		)
+		VALUES(
+			#{g.tenant},
+			#{p.if_doc_id},
+			#{p.deptcd},
+			#{p.corpcd},
+			#{p.spras},
+			#{p.corpnm},
+			'MDZ',
+			#{g.now}
+		)
+	</insert>
+	
+	
+	
+	<!-- 	부서 테이블에 merge 처리 -->
+ 	<update id="mergeESAOGDP" parameterType="map">
+ 	/*	apiSapmdDept.mergeESAOGDP :  부서 테이블에 merge 처리	*/
+		MERGE INTO DEPT A
+		USING
+		(SELECT  #{p.deptcd}        AS DEPTCD
+				,CASE #{p.compcd} WHEN 'E80' THEN 'Y1A0' END  AS COMPCD
+			) B
+		ON
+		(
+			A.TEN_ID		= #{g.tenant}
+			AND A.CO_CD 	= B.COMPCD
+			AND A.DEPT_CD	= B.DEPTCD
+		)
+		WHEN MATCHED THEN
+			UPDATE SET
+				 DEPT_NM		= #{p.deptnm}
+				,PAR_DEPT_CD   	= COALESCE(#{p.pdeptcd}, 'ROOT')
+				,WERKS			= #{p.werks}
+				,DHEMPID		= #{p.dhempid}
+				,CCCD			= #{p.cccd}
+				,PCCD			= #{p.pccd}
+				,DEPTLVL		= #{p.deptlvl}
+				,USE_YN       	= 'Y'
+				,STS      	 	= 'U'
+<!-- 				,VALIDFROMDT      = #{p.validfromdt} -->
+<!-- 				,VALIDTODT      	= #{p.validtodt} -->
+				,MODR_ID			= 'MDZ'
+				,MOD_DTTM			= #{g.now}
+		WHEN NOT MATCHED THEN
+		INSERT
+		( 	 ten_id
+			,DEPT_CD
+			,co_cd
+			,PLT_CD
+			,DEPT_NM		
+			,DEPT_NM_EN		
+			,PAR_DEPT_CD
+			,WERKS   
+			,DHEMPID
+			,CCCD
+			,PCCD
+			,DEPTLVL
+			,USE_YN       
+			,STS      	
+<!-- 			,VALIDFROMDT -->
+<!-- 			,VALIDTODT -->
+			,REGR_ID		
+			,REG_DTTM		
+		)
+		VALUES
+		( 	 #{g.tenant}
+			,#{p.deptcd}
+			,CASE #{p.compcd} WHEN 'E80' THEN 'Y1A0' END
+			,COALESCE(#{p.werks}, 'ALL') 
+			,#{p.deptnm}
+			,#{p.deptnmen}
+			,COALESCE(#{p.pdeptcd}, 'ROOT')
+			,#{p.werks}   
+			,#{p.dhempid} 
+			,#{p.cccd}    
+			,#{p.pccd}    
+			,#{p.deptlvl} 
+			,'Y'
+			,'C'
+<!-- 			,#{p.validfromdt} -->
+<!-- 			,#{p.validtodt} -->
+			,'MDZ'
+			,#{g.now}
+		)
+	</update>
+</mapper>
