@@ -1,137 +1,48 @@
-package smartsuite.app.api.inbound.sapmd.department.service;
-
-import java.util.HashMap;
-import java.util.Map;
-
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
-
-import smartsuite.app.api.inbound.sapmd.department.model.COMPNM;
-import smartsuite.app.api.inbound.sapmd.department.model.CORPNM;
-import smartsuite.app.api.inbound.sapmd.department.model.DEPTCD;
-import smartsuite.app.api.inbound.sapmd.department.model.DEPTCDROOT;
-import smartsuite.app.api.inbound.sapmd.department.model.DEPTNM;
-import smartsuite.app.api.inbound.sapmd.department.repository.ApiSapmdDeptRepository;
-import smartsuite.app.common.shared.service.SharedService;
-
-@Service
-public class ApiSapmdDeptService {
-	private static final Logger LOG = LoggerFactory.getLogger(ApiSapmdDeptService.class);
-	
-    @Autowired
-	private ApiSapmdDeptRepository apiSapmdDeptRepository;
-    
-    @Autowired
-	private SharedService sharedService;
-
-    public void sendDeptcd(DEPTCDROOT deptcd) {
-		LOG.debug("A0MDZ0210 department master InterFace Start");
-
-		if(deptcd.getDeptcd() == null){
-			LOG.debug("A0MDZ0210 department master is Null");
-		}else{
-			LOG.debug("A0MDZ0210 department master Size : " + deptcd.getDeptcd().length);
-		}
-		
-		DEPTCD[] deptList = deptcd.getDeptcd();
-		LOG.debug("deptList ==================== " + deptList);
-		Map<String,Object> map = new HashMap<String, Object>();
-		Map<String, Object> itemMap = new HashMap<String, Object>();
-		for(int i = 0; i < deptList.length; i++){
-			itemMap = new HashMap<String, Object>();
-			map = new HashMap<String, Object>();
-			String if_doc_id = "";
-			
-			try{
-				if_doc_id = sharedService.generateDocumentNumber("IF");
-	
-				itemMap.put("if_doc_id",  	if_doc_id); 
-				itemMap.put("deptcd",		deptList[i].getDeptcd()); //Department Code
-				itemMap.put("corpcd",		deptList[i].getCorpcd()); //Corporate Code
-				itemMap.put("compcd",		deptList[i].getCompcd()); //Company Code
-				itemMap.put("pdeptcd",		deptList[i].getPdeptcd()); //Parent Department Code
-				itemMap.put("cccd",			deptList[i].getCccd()); //Cost Center
-				itemMap.put("pccd",			deptList[i].getPccd()); //Profit Center
-				itemMap.put("bicd",			deptList[i].getBicd()); //Business Place Code
-				itemMap.put("werks",		deptList[i].getWerks()); //Plant
-				itemMap.put("bizarea",		deptList[i].getBizarea()); //Business Area
-				itemMap.put("gncd",			deptList[i].getGncd()); //General Code
-				itemMap.put("dhempid",		deptList[i].getDhempid()); //Employee ID of Head of Department
-				itemMap.put("validfromdt",	deptList[i].getValidfromdt()); //Valid Start Date for Department Code
-				itemMap.put("validtodt",	deptList[i].getValidtodt()); //Valid End Date for Department Code
-				itemMap.put("deptlvl",		deptList[i].getDeptlvl()); //Department Level
-				itemMap.put("deptposno",	deptList[i].getDeptposno()); //Deparmtnet Position Number
-	
-				map.putAll(itemMap);
-				apiSapmdDeptRepository.insertIF_A0MDZ0210_DEPTCD(map);
+// 결재자 검색
+			onFindListUser: function(e) {
+				var me = this;
 				
-				if(deptList[i].getDeptnm() == null){
-					LOG.debug("empty if statements");					
-				}else{
-					DEPTNM[] deptnmList = deptList[i].getDeptnm();
-	
-					for(int j = 0; j < deptnmList.length; j++){
-						map = new HashMap<String, Object>();
-			
-						map.put("if_doc_id", sharedService.generateDocumentNumber("IF")); 
-						map.put("deptcd", itemMap.get("deptcd"));
-						map.put("corpcd", itemMap.get("corpcd"));
-						map.put("spras", deptnmList[j].getSpras());
-						map.put("deptnm", deptnmList[j].getDeptnm());
-						if("3".equals(deptnmList[j].getSpras())) {
-							itemMap.put("deptnm", deptnmList[j].getDeptnm());							
-						}else if("E".equals(deptnmList[j].getSpras())) {
-							itemMap.put("deptnmen", deptnmList[j].getDeptnm());							
+				//======================== 결재자 중복 체크 S ========================
+				if(me.isDupicateUser(e)){
+					UT.alert("결재선에 중복데이터가 존재합니다.");
+					return false;
+				}
+				//======================== 결재자 중복 체크 E ========================
+				
+				if(UT.isString(e.detail.usr_id)) {
+					if(me.get("checkedAprvEmpTypeItem") === "PARLL_APVL_RELTD") {
+						//병렬 결재자 추가
+						me.onAddAprvEmpTypByP(e.detail);
+					} else {
+						//일반 결재자 추가
+						me.onAddList(e.detail);
+					}
+					
+				}
+			},
+
+isDupicateUser: function(e) {
+				var me = this;
+				var isDup = false;
+				console.warn("user_id",e.detail.usr_id);
+				//======================== 결재자 중복 체크 S ========================
+				try{
+					var provider = me.$.gridPanel.getDataProvider(),
+					allItems = provider.getItems();
+
+					$(allItems).each(function(){
+						var a_user = this;
+						console.log("line :", a_user);
+						if(a_user["usr_id"].toLowerCase() == e.detail.usr_id.toLowerCase()){
+							isDup = true;
+							return false;
 						}
-						apiSapmdDeptRepository.insertIF_A0MDZ0210_DEPTCDDEPTNM(map);
-					}
+					});	
+				}catch(e){
+					console.log(e.message);
 				}
 				
-				if(deptList[i].getCompnm() == null){
-					LOG.debug("empty if statements");					
-				}else{
-					COMPNM[] compnmList = deptList[i].getCompnm();
-	
-					for(int j = 0; j < compnmList.length; j++){
-						map = new HashMap<String, Object>();
-						
-						map.put("if_doc_id", sharedService.generateDocumentNumber("IF"));
-						map.put("deptcd", itemMap.get("deptcd"));
-						map.put("corpcd", itemMap.get("corpcd"));
-						map.put("spras",  compnmList[j].getSpras());
-						map.put("compnm",  compnmList[j].getCompnm());
-						apiSapmdDeptRepository.insertIF_A0MDZ0210_DEPTCDCOMPNM(map);
-						
-					}
-				}
-				
-	
-				if(deptList[i].getCorpnm() == null){
-					LOG.debug("empty if statements");					
-				}else{
-					CORPNM[] corpnmList = deptList[i].getCorpnm();
-	
-					for(int j = 0; j < corpnmList.length; j++){
-						map = new HashMap<String, Object>();
-						
-						map.put("if_doc_id", sharedService.generateDocumentNumber("IF"));
-						map.put("deptcd", itemMap.get("deptcd"));
-						map.put("corpcd", itemMap.get("corpcd"));
-						map.put("spras",  corpnmList[j].getSpras());
-						map.put("corpnm",  corpnmList[j].getCorpnm());
-						apiSapmdDeptRepository.insertIF_A0MDZ0210_DEPTCDCORPNM(map);
-					}
-				}
-				
-				apiSapmdDeptRepository.mergeESAOGDP(itemMap);
-			}catch(Exception e){
-				LOG.debug("A0_MDZ_0209 인터페이스 도중 에러 발생");
-				e.printStackTrace();
-				LOG.debug("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!" + itemMap.get("deptcd"));
-
-			}
-		}
-	}
-}
+				//======================== 결재자 중복 체크 E ========================
+				console.log("중복 결과 : ", isDup);
+				return isDup;
+			},
