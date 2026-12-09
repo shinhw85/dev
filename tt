@@ -1,5 +1,4 @@
-String oorgCdStr = apiSapmdEmpRepository.selectOorgCds();
-		if(!StringUtils.hasText(oorgCdStr)) {
-			oorgCdStr = "POY1AA|POY1AD|POY1AP|POY1AS";
-		}
-		String oorg_cd[] = oorgCdStr.split("\\|");
+CREATE INDEX IF NOT EXISTS ix_if0100_matldesc_matnr      ON IF_D4MDZ0100_MATLDESC (ten_id, matnr);
+CREATE INDEX IF NOT EXISTS ix_if0100_matlzappmfr_matnr   ON IF_D4MDZ0100_MATLZAPPMFR (ten_id, matnr);
+CREATE INDEX IF NOT EXISTS ix_if0100_matlcharasgn_matnr  ON IF_D4MDZ0100_MATLCHARASGN (ten_id, matnr);
+CREATE INDEX IF NOT EXISTS ix_if0100_matlplnt_matnr      ON IF_D4MDZ0100_MATLPLNT (ten_id, matnr);
