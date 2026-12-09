@@ -1,13 +1,5 @@
-<?xml version="1.0" encoding="UTF-8"?>
-	<saml2p:AuthnRequest 
-		xmlns:saml2p="urn:oasis:names:tc:SAML:2.0:protocol" 
-		AssertionConsumerServiceURL="https://81.181.33.51/login/saml2/sso/srm" 
-		Destination="https://dev-iam.s1.co.kr/sso/idp/saml/ssoservice" 
-		ForceAuthn="false" ID="ARQ0e912b3-2105-4a1e-b7e8-3ff88b1ddacd" 
-		IsPassive="false" IssueInstant="2026-12-08T03:42:29.953Z" 
-		ProtocolBinding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST" Version="2.0"
-	>
-		<saml2:Issuer xmlns:saml2="urn:oasis:names:tc:SAML:2.0:assertion">
-			https://81.181.33.51/saml2/service-provider-metadata/srm
-		</saml2:Issuer>
-	</saml2p:AuthnRequest>
+String oorgCdStr = apiSapmdEmpRepository.selectOorgCds();
+		if(!StringUtils.hasText(oorgCdStr)) {
+			oorgCdStr = "POY1AA|POY1AD|POY1AP|POY1AS";
+		}
+		String oorg_cd[] = oorgCdStr.split("\\|");
