@@ -1,37 +1,24 @@
-public String callMatl(Map<String, Object> param) {
-    boolean oorgOnly = "OORG".equals(param.get("target"));
-    int pageSize = param.get("pageSize") != null
-            ? Integer.parseInt(param.get("pageSize").toString()) : PAGE_SIZE;
+SELECT tablename, indexname, indexdef
+  FROM pg_indexes
+ WHERE tablename IN ('if_d4mdz0300_matl', 'if_d4mdz0300_matldesc', 'if_d4mdz0300_matlcharasgn',
+                     'if_d4mdz0300_matlplnt', 'item', 'item_oorg', 'logic_org', 'oorg')
+ ORDER BY tablename, indexname;
 
-    // 이어서 처리할 때 이전에 로그로 남은 마지막 커밋 키를 넘김
-    String lastKey = param.get("lastKey") != null && !param.get("lastKey").toString().isEmpty()
-            ? param.get("lastKey").toString() : null;
+-- 페이지 조회: ten_id + if_doc_id 순서로 읽고 LIMIT (equipPage, selectEquipPageLastKey)
+CREATE INDEX CONCURRENTLY IF NOT EXISTS ix_if0300_matl_page
+    ON if_d4mdz0300_matl (ten_id, if_doc_id);
 
-    int pageNo = 0;
-    while (true) {
-        Map<String, Object> q = new HashMap<>(param);
-        q.put("pageSize", pageSize);
-        q.put("lastKey", lastKey);
+-- 설명: matnr별 spras DESC 1건 (LATERAL), maktx까지 담아 테이블 접근을 줄임
+CREATE INDEX CONCURRENTLY IF NOT EXISTS ix_if0300_matldesc
+    ON if_d4mdz0300_matldesc (ten_id, matnr, spras DESC) INCLUDE (maktx);
 
-        String nextKey = apiSapmdModelRepository.selectMatlPageLastKey(q);
-        if (nextKey == null) break;
+-- 특성: serial_yn 판단에 쓰이는 세 조합만 담는 부분 인덱스 (작고 빠름)
+CREATE INDEX CONCURRENTLY IF NOT EXISTS ix_if0300_matlcharasgn_serial
+    ON if_d4mdz0300_matlcharasgn (ten_id, matnr)
+ WHERE (atnam = 'MCT00060' AND atwrt = 'M1')
+    OR (atnam = 'PCT00145' AND atwrt = 'P1')
+    OR (atnam = 'ECT00034' AND atwrt = 'E1');
 
-        try {
-            txTemplate.executeWithoutResult(s -> {
-                if (!oorgOnly) {
-                    apiSapmdModelRepository.mergeModelVdNameBatch(q);
-                    apiSapmdModelRepository.mergeModelBatch(q);
-                }
-                apiSapmdModelRepository.mergeModelOorgBatch(q);
-            });
-        } catch (Exception e) {
-            // 이 페이지는 롤백됨. 이전 페이지까지는 커밋되어 있으니 lastKey부터 다시 실행하면 됨
-            LOG.error("callMatl 중단. 재시작 lastKey={}, 실패 페이지 nextKey={}", lastKey, nextKey, e);
-            throw e;
-        }
-
-        lastKey = nextKey;                       // 커밋이 끝난 뒤에 갱신
-        LOG.info("callMatl 페이지 {} 커밋 완료, lastKey={}", ++pageNo, lastKey);
-    }
-    return lastKey;                              // 마지막으로 커밋한 키
-}
+-- 플랜트: item_oorg 머지의 matnr IN (...) 조회
+CREATE INDEX CONCURRENTLY IF NOT EXISTS ix_if0300_matlplnt
+    ON if_d4mdz0300_matlplnt (ten_id, matnr, werks);
