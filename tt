@@ -1,22 +1,39 @@
-// 수신번호: 잘못된 번호는 건너뛰고 나머지만 발송
-Set<String> uniq = new LinkedHashSet<>();
-for (String r : receivers) {
+@Value("#{apiProperties['sms.test.rec.numbers']}")
+private String testRecNumbers;
+
+private static final String QAS_TEST_ON = "X";
+
+public boolean send(SmsTemplate template, List<String> receivers, Map<String, String> params) {
     try {
-        uniq.add(PhoneNumberUtil.normalize(r));
-    } catch (IllegalArgumentException e) {
-        LOG.warn("SMS 수신번호 제외 : {}", e.getMessage());
+        // 테스트 모드면 실제 수신자 대신 properties의 번호로만 발송
+        List<String> targets = QAS_TEST_ON.equals(qasTest) ? parseTestNumbers() : receivers;
+
+        String sender = PhoneNumberUtil.normalize(sendNumber);
+
+        Set<String> uniq = new LinkedHashSet<>();
+        for (String r : targets) {
+            try {
+                uniq.add(PhoneNumberUtil.normalize(r));
+            } catch (IllegalArgumentException e) {
+                LOG.warn("SMS 수신번호 제외 : {}", e.getMessage());
+            }
+        }
+        if (uniq.isEmpty()) {
+            throw new IllegalArgumentException("유효한 수신번호 없음");
+        }
+        // ... 이하 recNumbers 구성 및 call 동일
+    } catch (Exception e) {
+        LOG.warn("SMS 발송 실패 template={} : {}", template, e.getMessage());
+        return false;
     }
 }
-if (uniq.isEmpty()) {
-    throw new IllegalArgumentException("유효한 수신번호 없음");
-}
 
-List<Map<String, Object>> recNumbers = new ArrayList<>();
-for (String n : uniq) {
-    Map<String, Object> m = new HashMap<>();
-    m.put("rec_number", n);
-    recNumbers.add(m);
+private List<String> parseTestNumbers() {
+    if (testRecNumbers == null || testRecNumbers.isBlank()) {
+        return List.of();   // 번호 미설정이면 발송하지 않음
+    }
+    return Arrays.stream(testRecNumbers.split("\\|"))
+            .map(String::trim)
+            .filter(s -> !s.isEmpty())
+            .toList();
 }
-
-body.put("SEND_NUMBER", sender);
-body.put("REC_NUMBERS", recNumbers);
