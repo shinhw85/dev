@@ -1,10 +1,55 @@
-BODY{
-	QAS_TEST
-	CODE	
-	OPT_ID
-	SEND_DATETIME	
-	SUBJECT
-	SMS
-	SEND_NUMBER
-	REC_NUMBERS[]
+public enum SmsTemplate {
+    UVIS_INSTALL_CONFIRM("요청하신 [#{서비스제공처명}]가 가능일 #{설치가능일} 로 [#{업체명}]에서 접수 확인 되었습니다.",
+            "서비스제공처명", "설치가능일", "업체명"),
+    BID_APPROVED("에스원 #{소싱그룹명} #{견적/입찰번호}'의 #{진행차수}차 견적 마감 일시는 #{마감일시} 입니다.",
+            "소싱그룹명", "견적/입찰번호", "진행차수", "마감일시"),
+    CONTRACT_APPROVED("에스원 #{소싱그룹명} #{계약번호}의 계약요청 (#{발송일시}) 되었습니다.",
+            "소싱그룹명", "계약번호", "발송일시"),
+    FIND_PASSWORD("[에스원 SRM] 임시 비밀번호(#{비밀번호})가 발급되었습니다.",
+            "비밀번호"),
+    VENDOR_JOIN_REQUEST("협력포털 신규가입신청이 완료 되었습니다. 로그인 후 기본정보 수정 바랍니다.[에스원㈜]"),
+    VENDOR_EVALUATION_DUE("#{수행평가명}에 대한 답변제출 부탁드립니다.",
+            "수행평가명"),
+    VENDOR_REGISTER_REQUEST("#{소싱그룹명} 거래 심사가 요청되었습니다. 협력포털 로그인 후 심사 진행 확인 바랍니다.",
+            "소싱그룹명");
+
+    private final String content;
+    private final String[] vars;
+
+    SmsTemplate(String content, String... vars) {
+        this.content = content;
+        this.vars = vars;
+    }
+
+    public String render(Map<String, String> params) {
+        String msg = content;
+        for (String v : vars) {
+            String val = params == null ? null : params.get(v);
+            if (val == null || val.isBlank()) {
+                throw new IllegalArgumentException(name() + " 필수값 누락: " + v);
+            }
+            msg = msg.replace("#{" + v + "}", val);
+        }
+        return msg;
+    }
+}
+
+@Service
+public class SmsService {
+
+    private final ApiSenderService apiSenderService;
+
+    public SmsService(ApiSenderService apiSenderService) {
+        this.apiSenderService = apiSenderService;
+    }
+
+    public void send(SmsTemplate template, String receiverPhone, Map<String, String> params) {
+        if (receiverPhone == null || receiverPhone.isBlank()) {
+            throw new IllegalArgumentException("수신번호 누락");
+        }
+        String message = template.render(params);
+
+        // TODO: SMS 인터페이스 전문 규격에 맞춰 apiSenderService.call(...) 호출
+        // apiSenderService.call(interfaceId, buildBody(receiverPhone, message));
+    }
 }
