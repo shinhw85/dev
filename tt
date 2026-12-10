@@ -1,50 +1,29 @@
-private static final Pattern RESULT_PTN = Pattern.compile("성공\\s*:\\s*(\\d+).*?실패\\s*:\\s*(\\d+)");
+private static final String RESULT_SUCCESS = "0";
 
-/** 응답 로깅 후 발송 성공 여부 반환 (실패 0건이고 성공 1건 이상이면 true) */
+/** 응답 로깅 후 발송 성공 여부 반환 (RESULT가 "0"이면 성공, "8"이면 실패) */
 private boolean logResponse(SmsTemplate template, Map<String, Object> res) {
     if (res == null || res.isEmpty()) {
         LOG.warn("SMS 응답 없음 template={}", template);
         return false;
     }
-    String result  = str(get(res, "RESULT"));
-    String message = str(get(res, "MESSAGE"));
+    String result  = String.valueOf(res.get("result"));
+    String message = String.valueOf(res.get("message"));
+    boolean success = RESULT_SUCCESS.equals(result);
 
-    int success = 0, fail = 0;
-    Matcher m = RESULT_PTN.matcher(result);
-    if (m.find()) {
-        success = Integer.parseInt(m.group(1));
-        fail    = Integer.parseInt(m.group(2));
+    if (success) {
+        LOG.info("SMS 발송 성공 template={} result={} message={}", template, result, message);
+    } else {
+        LOG.warn("SMS 발송 실패 template={} result={} message={}", template, result, message);
     }
 
-    LOG.info("SMS 응답 template={} result=[{}] message=[{}]", template, result, message);
-
-    if (get(res, "REC_NUMBERS") instanceof List<?> list) {
+    if (res.get("rec_numbers") instanceof List<?> list) {
         for (Object o : list) {
             if (o instanceof Map<?, ?> row) {
-                Map<String, Object> r = (Map<String, Object>) row;
                 LOG.info("SMS 수신결과 tranCode={} recNumber={}",
-                        str(get(r, "TRAN_CODE")),
-                        PhoneNumberUtil.mask(str(get(r, "REC_NUMBER"))));
+                        row.get("tran_code"),
+                        PhoneNumberUtil.mask(String.valueOf(row.get("rec_number"))));
             }
         }
     }
-
-    if (fail > 0) {
-        LOG.warn("SMS 일부/전체 실패 template={} 성공={} 실패={}", template, success, fail);
-    }
-    return success > 0 && fail == 0;
-}
-
-/** 키 대소문자 무시 조회 */
-private Object get(Map<String, Object> map, String key) {
-    for (Map.Entry<String, Object> e : map.entrySet()) {
-        if (e.getKey().equalsIgnoreCase(key)) {
-            return e.getValue();
-        }
-    }
-    return null;
-}
-
-private String str(Object o) {
-    return o == null ? "" : o.toString();
+    return success;
 }
