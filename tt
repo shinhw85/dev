@@ -1,51 +1,43 @@
-@Service
-public class SmsService {
+public final class PhoneNumberUtil {
 
-    private static final Logger LOG = LoggerFactory.getLogger(SmsService.class);
-    private static final DateTimeFormatter DT = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
+    private static final Pattern MOBILE   = Pattern.compile("^01[016789]\\d{7,8}$");
+    private static final Pattern LANDLINE = Pattern.compile("^0(2|[3-6][1-5]|50\\d|70|80)\\d{7,8}$");
+    private static final Pattern REP      = Pattern.compile("^(15|16|18)\\d{6}$"); // 1588-1234 등 대표번호
 
-    @Autowired ApiSenderService apiSenderService;
+    private PhoneNumberUtil() {}
 
-    @Value("#{apiProperties['sms.if.id']}")      private String smsIfId;
-    @Value("#{apiProperties['sms.qas.test']}")   private String qasTest;
-    @Value("#{apiProperties['sms.code']}")       private String code;
-    @Value("#{apiProperties['sms.opt.id']}")     private String optId;
-    @Value("#{apiProperties['sms.send.number']}") private String sendNumber;
-
-    /** SMS 발송 실패가 업무 로직에 영향을 주지 않도록 예외를 던지지 않고 성공 여부만 반환 */
-    public boolean send(SmsTemplate template, List<String> receivers, Map<String, String> params) {
-        try {
-            if (receivers == null) {
-                throw new IllegalArgumentException("수신번호 누락");
-            }
-            List<String> numbers = receivers.stream()
-                    .filter(n -> n != null && !n.isBlank())
-                    .map(n -> n.replaceAll("[^0-9]", ""))
-                    .distinct()
-                    .toList();
-            if (numbers.isEmpty()) {
-                throw new IllegalArgumentException("유효한 수신번호 없음");
-            }
-
-            Map<String, Object> body = new LinkedHashMap<>();
-            body.put("QAS_TEST", qasTest);
-            body.put("CODE", code);
-            body.put("OPT_ID", optId);
-            body.put("SEND_DATETIME", LocalDateTime.now().format(DT));
-            body.put("SUBJECT", template.getSubject());
-            body.put("SMS", template.render(params));
-            body.put("SEND_NUMBER", sendNumber);
-            body.put("REC_NUMBERS", numbers);
-
-            // call() 안에서 paramMap에 IS_HEADER를 put 하므로 반드시 수정 가능한 Map 사용
-            Map<String, Object> paramMap = new HashMap<>();
-            paramMap.put("BODY", body);
-
-            Map<String, Object> result = apiSenderService.call(smsIfId, paramMap);
-            return result != null && !result.isEmpty();
-        } catch (Exception e) {
-            LOG.warn("SMS 발송 실패 template={} : {}", template, e.getMessage());
-            return false;
+    /** 하이픈/공백/괄호/국가번호(+82, 0082, 82) 등을 제거하고 국내 형식 숫자만 반환. 형식이 잘못되면 예외 */
+    public static String normalize(String raw) {
+        if (raw == null || raw.isBlank()) {
+            throw new IllegalArgumentException("전화번호 누락");
         }
+        String d = raw.replaceAll("[^0-9]", "");
+
+        boolean intl = false;
+        if (d.startsWith("0082")) {
+            d = d.substring(4);
+            intl = true;
+        } else if (d.startsWith("82")) {
+            d = d.substring(2);
+            intl = true;
+        }
+
+        if (intl && !d.startsWith("0")) {
+            d = "0" + d;                          // +82-10-... → 010-...
+        } else if (!intl && d.startsWith("1") && !REP.matcher(d).matches()) {
+            d = "0" + d;                          // 1012341234 → 01012341234
+        }
+
+        if (MOBILE.matcher(d).matches() || LANDLINE.matcher(d).matches() || REP.matcher(d).matches()) {
+            return d;
+        }
+        throw new IllegalArgumentException("전화번호 형식 오류: " + mask(d));
+    }
+
+    /** 로그용 마스킹 (뒤 4자리만 노출) */
+    public static String mask(String s) {
+        if (s == null) return "";
+        String d = s.replaceAll("[^0-9]", "");
+        return d.length() <= 4 ? "****" : "***" + d.substring(d.length() - 4);
     }
 }
