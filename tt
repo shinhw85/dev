@@ -1,2 +1,21 @@
-smsService.send(SmsTemplate.CONTRACT_APPROVED, phone,
-    Map.of("소싱그룹명", "IT", "계약번호", "C-001", "발송일시", "2026-12-10 10:00"));
+public enum SmsTemplate {
+    // #{PARAM1}=서비스제공처명, #{PARAM2}=설치가능일, #{PARAM3}=업체명
+    UVIS_INSTALL_CONFIRM(
+            "요청하신 [#{PARAM1}]가 가능일 #{PARAM2} 로 [#{PARAM3}]에서 접수 확인 되었습니다."),
+    // PARAM1=소싱그룹명, PARAM2=견적/입찰번호, PARAM3=진행차수, PARAM4=마감일시
+    BID_APPROVED(
+            "에스원 #{PARAM1} #{PARAM2}'의 #{PARAM3}차 견적 마감 일시는 #{PARAM4} 입니다."),
+    // ... 나머지도 동일
+
+    private static final Pattern PARAM = Pattern.compile("#\\{PARAM(\\d+)\\}");
+
+    private final String content;
+
+    SmsTemplate(String content) {
+        this.content = content;
+    }
+
+    public String render(List<String> args) {
+        // 기존 render 그대로
+    }
+}
