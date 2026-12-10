@@ -1,42 +1,51 @@
 @Service
 public class SmsService {
 
+    private static final Logger LOG = LoggerFactory.getLogger(SmsService.class);
     private static final DateTimeFormatter DT = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
 
-    private final ApiSenderService apiSenderService;
+    @Autowired ApiSenderService apiSenderService;
 
-    @Value("${sms.code}")        private String code;
-    @Value("${sms.opt-id}")      private String optId;
-    @Value("${sms.qas-test}")    private String qasTest;
-    @Value("${sms.send-number}") private String sendNumber;
+    @Value("#{apiProperties['sms.if.id']}")      private String smsIfId;
+    @Value("#{apiProperties['sms.qas.test']}")   private String qasTest;
+    @Value("#{apiProperties['sms.code']}")       private String code;
+    @Value("#{apiProperties['sms.opt.id']}")     private String optId;
+    @Value("#{apiProperties['sms.send.number']}") private String sendNumber;
 
-    public SmsService(ApiSenderService apiSenderService) {
-        this.apiSenderService = apiSenderService;
-    }
+    /** SMS 발송 실패가 업무 로직에 영향을 주지 않도록 예외를 던지지 않고 성공 여부만 반환 */
+    public boolean send(SmsTemplate template, List<String> receivers, Map<String, String> params) {
+        try {
+            if (receivers == null) {
+                throw new IllegalArgumentException("수신번호 누락");
+            }
+            List<String> numbers = receivers.stream()
+                    .filter(n -> n != null && !n.isBlank())
+                    .map(n -> n.replaceAll("[^0-9]", ""))
+                    .distinct()
+                    .toList();
+            if (numbers.isEmpty()) {
+                throw new IllegalArgumentException("유효한 수신번호 없음");
+            }
 
-    public void send(SmsTemplate template, List<String> receivers, Map<String, String> params) {
-        if (receivers == null || receivers.isEmpty()) {
-            throw new IllegalArgumentException("수신번호 누락");
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("QAS_TEST", qasTest);
+            body.put("CODE", code);
+            body.put("OPT_ID", optId);
+            body.put("SEND_DATETIME", LocalDateTime.now().format(DT));
+            body.put("SUBJECT", template.getSubject());
+            body.put("SMS", template.render(params));
+            body.put("SEND_NUMBER", sendNumber);
+            body.put("REC_NUMBERS", numbers);
+
+            // call() 안에서 paramMap에 IS_HEADER를 put 하므로 반드시 수정 가능한 Map 사용
+            Map<String, Object> paramMap = new HashMap<>();
+            paramMap.put("BODY", body);
+
+            Map<String, Object> result = apiSenderService.call(smsIfId, paramMap);
+            return result != null && !result.isEmpty();
+        } catch (Exception e) {
+            LOG.warn("SMS 발송 실패 template={} : {}", template, e.getMessage());
+            return false;
         }
-        List<String> numbers = receivers.stream()
-                .filter(n -> n != null && !n.isBlank())
-                .map(n -> n.replaceAll("[^0-9]", ""))
-                .distinct()
-                .toList();
-        if (numbers.isEmpty()) {
-            throw new IllegalArgumentException("유효한 수신번호 없음");
-        }
-
-        SmsBody body = new SmsBody();
-        body.setQasTest(qasTest);
-        body.setCode(code);
-        body.setOptId(optId);
-        body.setSendDatetime(LocalDateTime.now().format(DT));
-        body.setSubject(template.getSubject());
-        body.setSms(template.render(params));
-        body.setSendNumber(sendNumber);
-        body.setRecNumbers(numbers);
-
-        apiSenderService.call(/* 인터페이스ID */, body);  // 시그니처 확인 필요
     }
 }
