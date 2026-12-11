@@ -1,68 +1,8 @@
-String coTel  = StringUtil.replaceAll((String) vendorInfo.get("co_tel"), "-", "");
-String ceoMob = StringUtil.replaceAll((String) vendorInfo.get("ceo_mob"), "-", "");
-
-List<Map<String,Object>> telList = sapmdInterfaceRepository.selectIF_D4MDZ0500_BPHDADDRTEL(searchParam);
-
-mergeTel(telList, "1", coTel,  vendorInfo.get("ctry_ccd"), isVendorTypeA, isVendorTypeAFn);
-mergeTel(telList, "3", ceoMob, vendorInfo.get("ctry_ccd"), isVendorTypeA, isVendorTypeAFn);
-
-bpHeaderAddrMap.put("ad_tel", telList);
-
-private void mergeTel(List<Map<String,Object>> list, String r3User, String vendorValue,
-                      Object country, boolean isVendorTypeA, boolean isVendorTypeAFn) {
-    boolean hasVendor = StringUtils.hasText(vendorValue);
-
-    // 벤더 타입 A인데 벤더 값이 없으면 해당 유형의 IF 데이터 삭제
-    if (isVendorTypeAFn && !hasVendor) {
-        list.removeIf(row -> r3User.equals(row.get("r3_user")));
-        return;
+static String toStr(Object v) {
+    if (v == null) return null;                       // 규격에 따라 "" 로 변경
+    if (v instanceof BigDecimal bd) return bd.toPlainString();
+    if (v instanceof Double || v instanceof Float) {
+        return new BigDecimal(v.toString()).toPlainString();
     }
-
-    boolean exists = false;
-    for (Map<String,Object> ifItem : list) {
-        if (r3User.equals(ifItem.get("r3_user"))) {
-            exists = true;
-            // 1, 2: IF가 베이스, 같은 값이면 vendorInfo 우선
-            ifItem.put("tel_number", mergeData(ifItem.get("tel_number"), vendorValue, isVendorTypeA));
-        }
-    }
-
-    // 3: 해당 유형의 IF 데이터가 없고 벤더 값이 있을 때만 추가
-    if (!exists && hasVendor) {
-        Map<String,Object> item = new HashMap<>();
-        item.put("consnumber", "");
-        item.put("date_from", "");
-        item.put("country", country);
-        item.put("tel_number", vendorValue);
-        item.put("tel_extens", "");
-        item.put("r3_user", r3User);
-        list.add(item);
-    }
+    return String.valueOf(v);
 }
-
-
-
-String coFax = StringUtil.replaceAll((String) vendorInfo.get("co_fax"), "-", "");
-boolean hasVendorFax = StringUtils.hasText(coFax);
-
-List<Map<String,Object>> faxList = sapmdInterfaceRepository.selectIF_D4MDZ0500_BPHDADDRFAX(searchParam);
-
-// 벤더 타입 A인데 벤더 값이 없으면 IF 데이터 삭제
-faxList.removeIf(row -> isVendorTypeAFn && !hasVendorFax);
-
-if (!faxList.isEmpty()) {
-    // IF가 베이스, 같은 값이면 vendorInfo 우선
-    for (Map<String,Object> ifItem : faxList) {
-        ifItem.put("fax_number", mergeData(ifItem.get("fax_number"), coFax, isVendorTypeA));
-    }
-} else if (hasVendorFax) {
-    // IF에 없을 때만 vendorInfo 값 추가
-    Map<String,Object> item = new HashMap<>();
-    item.put("consnumber", "");
-    item.put("date_from", "");
-    item.put("country", vendorInfo.get("ctry_ccd"));
-    item.put("fax_number", coFax);
-    item.put("fax_extens", "");
-    faxList.add(item);
-}
-bpHeaderAddrMap.put("ad_fax", faxList);
