@@ -1,37 +1,41 @@
-bpHeaderAddrAdTelList = sapmdInterfaceRepository.selectIF_D4MDZ0500_BPHDADDRTEL(searchParam);
-    	        bpHeaderAddrAdTelList.removeIf(row -> isVendorTypeAFn && "1".equals(row.get("r3_user")) && !StringUtils.hasText((String) vendorInfo.get("co_tel")));
-    	        bpHeaderAddrAdTelList.removeIf(row -> isVendorTypeAFn && "3".equals(row.get("r3_user")) && !StringUtils.hasText((String) vendorInfo.get("ceo_mob")));
-    	        for(Map<String,Object> ifItem : bpHeaderAddrAdTelList) {
-    	        	if("1".equals(ifItem.get("r3_user"))) { //Telephone
-//    	        		if(!StringUtil.isEmpty((String) vendorInfo.get("co_tel"))) {
-    	        			ifItem.put("tel_number", 	mergeData(ifItem.get("tel_number"), StringUtil.replaceAll((String) vendorInfo.get("co_tel"), "-", ""), isVendorTypeA));
-//    	        		}
-    	        	}else if("3".equals(ifItem.get("r3_user"))) { //Mobile
-//    	        		if(!StringUtil.isEmpty((String) vendorInfo.get("ceo_mob"))) {
-    	        			ifItem.put("tel_number", 	mergeData(ifItem.get("tel_number"), StringUtil.replaceAll((String) vendorInfo.get("ceo_mob"), "-", ""), isVendorTypeA));
-//    	        		}
-    	        	}
-    	        }
-    	        
-    			if(!StringUtil.isEmpty((String) vendorInfo.get("co_tel"))){
-    				item = new HashMap<String, Object>();
-    				item.put("consnumber", 	"");
-    				item.put("date_from", 	"");
-    				item.put("country", 	vendorInfo.get("ctry_ccd"));
-    				item.put("tel_number",  StringUtil.replaceAll((String) vendorInfo.get("co_tel"), "-", ""));
-    				item.put("tel_extens", 	"");
-    				item.put("r3_user", 	"1"); // Telephone '1' Mobile '3'  
-    				bpHeaderAddrAdTelList.add(item);
-    			}
-    			if(!StringUtil.isEmpty((String) vendorInfo.get("ceo_mob"))){
-    				item = new HashMap<String, Object>();
-    				item.put("consnumber", 	"");
-    				item.put("date_from", 	"");
-    				item.put("country", 	vendorInfo.get("ctry_ccd"));
-    				item.put("tel_number", 	StringUtil.replaceAll((String) vendorInfo.get("ceo_mob"), "-", ""));
-    				item.put("tel_extens", 	"");
-    				item.put("r3_user", 	"3"); // Telephone '1' Mobile '3'  
-    				bpHeaderAddrAdTelList.add(item);
-    			}
-    			
-    	        bpHeaderAddrMap.put("ad_tel", bpHeaderAddrAdTelList);
+String coTel  = StringUtil.replaceAll((String) vendorInfo.get("co_tel"), "-", "");
+String ceoMob = StringUtil.replaceAll((String) vendorInfo.get("ceo_mob"), "-", "");
+
+List<Map<String,Object>> telList = sapmdInterfaceRepository.selectIF_D4MDZ0500_BPHDADDRTEL(searchParam);
+
+mergeTel(telList, "1", coTel,  vendorInfo.get("ctry_ccd"), isVendorTypeA, isVendorTypeAFn);
+mergeTel(telList, "3", ceoMob, vendorInfo.get("ctry_ccd"), isVendorTypeA, isVendorTypeAFn);
+
+bpHeaderAddrMap.put("ad_tel", telList);
+
+private void mergeTel(List<Map<String,Object>> list, String r3User, String vendorValue,
+                      Object country, boolean isVendorTypeA, boolean isVendorTypeAFn) {
+    boolean hasVendor = StringUtils.hasText(vendorValue);
+
+    // 벤더 타입 A인데 벤더 값이 없으면 해당 유형의 IF 데이터 삭제
+    if (isVendorTypeAFn && !hasVendor) {
+        list.removeIf(row -> r3User.equals(row.get("r3_user")));
+        return;
+    }
+
+    boolean exists = false;
+    for (Map<String,Object> ifItem : list) {
+        if (r3User.equals(ifItem.get("r3_user"))) {
+            exists = true;
+            // 1, 2: IF가 베이스, 같은 값이면 vendorInfo 우선
+            ifItem.put("tel_number", mergeData(ifItem.get("tel_number"), vendorValue, isVendorTypeA));
+        }
+    }
+
+    // 3: 해당 유형의 IF 데이터가 없고 벤더 값이 있을 때만 추가
+    if (!exists && hasVendor) {
+        Map<String,Object> item = new HashMap<>();
+        item.put("consnumber", "");
+        item.put("date_from", "");
+        item.put("country", country);
+        item.put("tel_number", vendorValue);
+        item.put("tel_extens", "");
+        item.put("r3_user", r3User);
+        list.add(item);
+    }
+}
