@@ -1,17 +1,37 @@
-    	        bpHeaderAddrAdFaxList = sapmdInterfaceRepository.selectIF_D4MDZ0500_BPHDADDRFAX(searchParam);
-    	        bpHeaderAddrAdFaxList.removeIf(row -> isVendorTypeAFn && !StringUtils.hasText((String) vendorInfo.get("co_fax")));
-    	        for(Map<String,Object> ifItem : bpHeaderAddrAdFaxList) {
-//    	        	if(!StringUtil.isEmpty((String) vendorInfo.get("co_fax"))) {
-    	        		ifItem.put("fax_number", 	mergeData(ifItem.get("fax_number"), StringUtil.replaceAll((String) vendorInfo.get("co_fax"), "-", ""), isVendorTypeA));
-//    	        	}
+bpHeaderAddrAdTelList = sapmdInterfaceRepository.selectIF_D4MDZ0500_BPHDADDRTEL(searchParam);
+    	        bpHeaderAddrAdTelList.removeIf(row -> isVendorTypeAFn && "1".equals(row.get("r3_user")) && !StringUtils.hasText((String) vendorInfo.get("co_tel")));
+    	        bpHeaderAddrAdTelList.removeIf(row -> isVendorTypeAFn && "3".equals(row.get("r3_user")) && !StringUtils.hasText((String) vendorInfo.get("ceo_mob")));
+    	        for(Map<String,Object> ifItem : bpHeaderAddrAdTelList) {
+    	        	if("1".equals(ifItem.get("r3_user"))) { //Telephone
+//    	        		if(!StringUtil.isEmpty((String) vendorInfo.get("co_tel"))) {
+    	        			ifItem.put("tel_number", 	mergeData(ifItem.get("tel_number"), StringUtil.replaceAll((String) vendorInfo.get("co_tel"), "-", ""), isVendorTypeA));
+//    	        		}
+    	        	}else if("3".equals(ifItem.get("r3_user"))) { //Mobile
+//    	        		if(!StringUtil.isEmpty((String) vendorInfo.get("ceo_mob"))) {
+    	        			ifItem.put("tel_number", 	mergeData(ifItem.get("tel_number"), StringUtil.replaceAll((String) vendorInfo.get("ceo_mob"), "-", ""), isVendorTypeA));
+//    	        		}
+    	        	}
     	        }
-    	        if(!StringUtil.isEmpty((String) vendorInfo.get("co_fax"))){
+    	        
+    			if(!StringUtil.isEmpty((String) vendorInfo.get("co_tel"))){
     				item = new HashMap<String, Object>();
     				item.put("consnumber", 	"");
     				item.put("date_from", 	"");
     				item.put("country", 	vendorInfo.get("ctry_ccd"));
-    				item.put("fax_number", 	StringUtil.replaceAll((String) vendorInfo.get("co_fax"), "-", ""));
-    				item.put("fax_extens", 	"");
-    				bpHeaderAddrAdFaxList.add(item);
+    				item.put("tel_number",  StringUtil.replaceAll((String) vendorInfo.get("co_tel"), "-", ""));
+    				item.put("tel_extens", 	"");
+    				item.put("r3_user", 	"1"); // Telephone '1' Mobile '3'  
+    				bpHeaderAddrAdTelList.add(item);
     			}
-    	        bpHeaderAddrMap.put("ad_fax", bpHeaderAddrAdFaxList);
+    			if(!StringUtil.isEmpty((String) vendorInfo.get("ceo_mob"))){
+    				item = new HashMap<String, Object>();
+    				item.put("consnumber", 	"");
+    				item.put("date_from", 	"");
+    				item.put("country", 	vendorInfo.get("ctry_ccd"));
+    				item.put("tel_number", 	StringUtil.replaceAll((String) vendorInfo.get("ceo_mob"), "-", ""));
+    				item.put("tel_extens", 	"");
+    				item.put("r3_user", 	"3"); // Telephone '1' Mobile '3'  
+    				bpHeaderAddrAdTelList.add(item);
+    			}
+    			
+    	        bpHeaderAddrMap.put("ad_tel", bpHeaderAddrAdTelList);
