@@ -39,3 +39,30 @@ private void mergeTel(List<Map<String,Object>> list, String r3User, String vendo
         list.add(item);
     }
 }
+
+
+
+String coFax = StringUtil.replaceAll((String) vendorInfo.get("co_fax"), "-", "");
+boolean hasVendorFax = StringUtils.hasText(coFax);
+
+List<Map<String,Object>> faxList = sapmdInterfaceRepository.selectIF_D4MDZ0500_BPHDADDRFAX(searchParam);
+
+// 벤더 타입 A인데 벤더 값이 없으면 IF 데이터 삭제
+faxList.removeIf(row -> isVendorTypeAFn && !hasVendorFax);
+
+if (!faxList.isEmpty()) {
+    // IF가 베이스, 같은 값이면 vendorInfo 우선
+    for (Map<String,Object> ifItem : faxList) {
+        ifItem.put("fax_number", mergeData(ifItem.get("fax_number"), coFax, isVendorTypeA));
+    }
+} else if (hasVendorFax) {
+    // IF에 없을 때만 vendorInfo 값 추가
+    Map<String,Object> item = new HashMap<>();
+    item.put("consnumber", "");
+    item.put("date_from", "");
+    item.put("country", vendorInfo.get("ctry_ccd"));
+    item.put("fax_number", coFax);
+    item.put("fax_extens", "");
+    faxList.add(item);
+}
+bpHeaderAddrMap.put("ad_fax", faxList);
