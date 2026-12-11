@@ -1,29 +1,17 @@
-private static final String RESULT_SUCCESS = "0";
-
-/** 응답 로깅 후 발송 성공 여부 반환 (RESULT가 "0"이면 성공, "8"이면 실패) */
-private boolean logResponse(SmsTemplate template, Map<String, Object> res) {
-    if (res == null || res.isEmpty()) {
-        LOG.warn("SMS 응답 없음 template={}", template);
-        return false;
-    }
-    String result  = String.valueOf(res.get("result"));
-    String message = String.valueOf(res.get("message"));
-    boolean success = RESULT_SUCCESS.equals(result);
-
-    if (success) {
-        LOG.info("SMS 발송 성공 template={} result={} message={}", template, result, message);
-    } else {
-        LOG.warn("SMS 발송 실패 template={} result={} message={}", template, result, message);
-    }
-
-    if (res.get("rec_numbers") instanceof List<?> list) {
-        for (Object o : list) {
-            if (o instanceof Map<?, ?> row) {
-                LOG.info("SMS 수신결과 tranCode={} recNumber={}",
-                        row.get("tran_code"),
-                        PhoneNumberUtil.mask(String.valueOf(row.get("rec_number"))));
-            }
-        }
-    }
-    return success;
-}
+    	        bpHeaderAddrAdFaxList = sapmdInterfaceRepository.selectIF_D4MDZ0500_BPHDADDRFAX(searchParam);
+    	        bpHeaderAddrAdFaxList.removeIf(row -> isVendorTypeAFn && !StringUtils.hasText((String) vendorInfo.get("co_fax")));
+    	        for(Map<String,Object> ifItem : bpHeaderAddrAdFaxList) {
+//    	        	if(!StringUtil.isEmpty((String) vendorInfo.get("co_fax"))) {
+    	        		ifItem.put("fax_number", 	mergeData(ifItem.get("fax_number"), StringUtil.replaceAll((String) vendorInfo.get("co_fax"), "-", ""), isVendorTypeA));
+//    	        	}
+    	        }
+    	        if(!StringUtil.isEmpty((String) vendorInfo.get("co_fax"))){
+    				item = new HashMap<String, Object>();
+    				item.put("consnumber", 	"");
+    				item.put("date_from", 	"");
+    				item.put("country", 	vendorInfo.get("ctry_ccd"));
+    				item.put("fax_number", 	StringUtil.replaceAll((String) vendorInfo.get("co_fax"), "-", ""));
+    				item.put("fax_extens", 	"");
+    				bpHeaderAddrAdFaxList.add(item);
+    			}
+    	        bpHeaderAddrMap.put("ad_fax", bpHeaderAddrAdFaxList);
