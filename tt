@@ -1,1 +1,222 @@
-crypto.migration.cipher.pattern=^(?:[0-9A-Fa-f]{32})+$
+package smartsuite.app.api.inbound.s1plm.eco.service;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
+
+import smartsuite.app.api.inbound.s1plm.eco.model.DIST;
+import smartsuite.app.api.inbound.s1plm.eco.model.ECO;
+import smartsuite.app.api.inbound.s1plm.eco.model.EcoDistRoot;
+import smartsuite.app.api.inbound.s1plm.eco.model.FILE;
+import smartsuite.app.api.inbound.s1plm.eco.model.MATL;
+import smartsuite.app.api.inbound.s1plm.eco.repository.ApiS1plmEcoRepository;
+import smartsuite.upload.StdFileService;
+
+@Service
+public class ApiS1plmEcoService{
+	@SuppressWarnings("unused")
+	private Logger LOG = LoggerFactory.getLogger(ApiS1plmEcoService.class);
+
+	@Autowired
+	ApiS1plmEcoRepository apiS1plmEcoRepository;
+	
+	@Autowired
+	StdFileService stdFileService;
+	
+	@Value("#{smartsuiteProperties['smartsuite.attachment.temp.path']}")
+    String fileTempPath;
+	
+	@Value("#{smartsuiteProperties['smartsuite.upload.path']}")
+    String uploadPath;
+	
+	
+	public void requestEcoDist(EcoDistRoot root) throws Exception{
+		
+		try {
+			Map<String, Object> map = new HashMap<String, Object>();			
+			Map<String, Object> itemMap = new HashMap<String, Object>();
+			Map<String, Object> athfMap = new HashMap<String, Object>();			
+			
+			ECO[] ecoList = root.getEcoList();
+			
+			if(ecoList != null) {
+				for(ECO item : ecoList) {
+					map = new HashMap<String, Object>();		
+					map.put("name", item.getName()); 												//ECO_NO
+					map.put("originated", item.getOriginated()); 									//등록일자
+					map.put("originator", item.getOriginator()); 									//공사(오더)번호
+					map.put("divisionofchange", item.getDivisionOfChange());						//변경구분
+					map.put("asapplicability", item.getAsApplicability());							//A/S 적용여부
+					map.put("associationwithotherdevices", item.getAssociationWithOtherDevices());	//타기기와의 연관성
+					map.put("buyapplydate", item.getBuyApplyDate());								//구매 적용일
+					map.put("categoryofchange", item.getCategoryOfChange());						//변경유형
+					map.put("changeafter", item.getChangeAfter());									//변경후
+					map.put("changebefore", item.getChangeBefore());								//변경전
+					map.put("changereason", item.getChangeReason());								//변경 사유
+					map.put("description", item.getDescription());									//설명
+					map.put("manualreflect", item.getManualReflect());								//매뉴얼 반영
+					map.put("ourproductinstallation", item.getOurproductInstallation());			//당사설치품
+					map.put("productionbusinessstock", item.getProductionBusinessStock());			//당사 재고
+					map.put("revisiondate", item.getRevisionDate());								//개정일자
+					map.put("supplierstock", item.getSupplierStock());								//업체 재고
+					map.put("uniqueness", item.getUniqueness());									//특이사항
+					
+					String strEcoNo = (String)map.get("name");
+					map.put("eco_no", strEcoNo);
+					
+					//ESPECOM, ESPECOM_DIST, ESPECOM_FILE, ESPECOM_MATL
+					apiS1plmEcoRepository.deleteEcoInfo_matl(map);
+					
+					//============================ 기존 파일 삭제 S ============================
+					String f_athgUuid = "";
+					
+					List<Map<String, Object>> resultList = apiS1plmEcoRepository.findEcoInfoFileList(map);
+					
+					for(Map<String, Object> ret : resultList) {
+						String f_no = (String) ret.get("file_no");
+						
+						if(f_no != null && f_no.length() > 24) {
+							f_athgUuid = (String) ret.get("eco_no") + f_no.substring(0, 24);	//ECO코드 + 파일ID ;
+						}
+						
+						if(StringUtils.hasText(f_athgUuid)) {
+							stdFileService.removeFileItemsByGroupId(f_athgUuid);
+						}
+					}
+					//============================ 기존 파일 삭제 E ============================
+					
+					apiS1plmEcoRepository.deleteEcoInfo_file(map);
+					apiS1plmEcoRepository.deleteEcoInfo_dist(map);					
+					apiS1plmEcoRepository.deleteEcoInfo(map);
+					
+					
+					//ESPECOM
+					apiS1plmEcoRepository.insertEcoInfo(map);
+					
+					//DIST Step
+					DIST[] distList = item.getDistList();
+					
+					if(distList != null) {
+						for(DIST dist : distList) {
+							itemMap = new HashMap<String, Object>();
+							itemMap.put("eco_no", strEcoNo);
+							itemMap.put("dist_no", dist.getId());
+							itemMap.put("modelno", dist.getModelNo());
+							itemMap.put("vendorcode", dist.getVendorCode());
+							itemMap.put("applydate", dist.getApplydate());
+								
+							//ESPECOM_DIST
+							apiS1plmEcoRepository.insertEcoDistInfo(itemMap);
+							
+						}
+					}
+					
+					
+					//MATL step
+					MATL[] matlList = item.getMatlList();
+					
+					if(matlList != null) {
+						for(MATL matl : matlList) {
+							itemMap = new HashMap<String, Object>();		
+							itemMap.put("eco_no", strEcoNo);
+							itemMap.put("part_no", matl.getName());
+							itemMap.put("revision", matl.getRevision());
+							
+							//ESPECOM_MATL
+							apiS1plmEcoRepository.insertEcoMatlInfo(itemMap);
+						}
+					}
+					
+					
+					//FILE step
+					FILE[] filelList = item.getFileList();
+					
+					if(filelList != null) {
+						for(FILE file : filelList) {
+							itemMap = new HashMap<String, Object>();		
+							itemMap.put("eco_no", strEcoNo);
+							itemMap.put("file_no", file.getId());
+							itemMap.put("filename", file.getFilename());
+							itemMap.put("name", file.getName());
+							
+							//ESPECOM_FILE
+							apiS1plmEcoRepository.insertEcoFileInfo(itemMap);
+							
+							//==================== file 처리 start ====================
+							String fileName = file.getFilename();
+//							String athgUuid = file.getName() + file.getId();	//ECO코드 + 파일ID
+							// 조회할때는 eco_no + file_no.substring(0,24)로 사용함
+							String athgUuid = strEcoNo + file.getId();
+							String id = file.getId();
+							if(id != null && id.length() > 24) {
+								athgUuid = strEcoNo + file.getId().substring(0, 24);	//ECO코드 + 파일ID
+							}
+							
+							
+							File tempFile = stdFileService.daDownload(file.getDocId(), fileName, athgUuid, false);
+							if(tempFile == null) {
+								LOG.info("파일이 존재하지 않습니다. docid:{} fileName:{} athgUuid:{}", file.getDocId(), fileName, athgUuid);
+								continue;
+							}
+							// 파일 사이즈 제한을 우회하기 위해 파일처리 수정
+							String athfUuid = UUID.randomUUID().toString();
+							
+							// 임시파일 확인
+							Path src = tempFile.toPath();
+							if(!Files.isRegularFile(src)) {
+								LOG.info("파일이 존재하지 않습니다. fileName:{} athgUuid:{}", fileName, athgUuid);
+								continue;
+							}
+							
+							// 파일 경로 생성
+							LocalDate today = LocalDate.now();
+							Path baseRoot = Paths.get(uploadPath).toAbsolutePath().normalize();
+							Path dir = baseRoot
+									.resolve(String.valueOf(today.getYear()))
+									.resolve(String.format("%02d", today.getMonthValue()))
+									.resolve(String.format("%02d", today.getDayOfMonth()));
+							Files.createDirectories(dir);
+							
+							// 파일 이동
+							Path dest = dir.resolve(athfUuid);							
+							Files.move(src, dest, StandardCopyOption.ATOMIC_MOVE);
+							
+							String athfPath = baseRoot.relativize(dest).toString();
+							
+							athfMap = new HashMap<String, Object>();
+					        athfMap.put("athf_uuid", athfUuid);
+					        athfMap.put("athg_uuid", athgUuid);
+					        athfMap.put("athf_orig_nm", fileName);
+					        athfMap.put("athf_nm", athfUuid);
+					        athfMap.put("athf_path", athfPath);
+			        		athfMap.put("athf_size", Files.size(dest));
+//					        athfMap.put("athf_orig_dat", "");
+//					        athfMap.put("rmk", "");
+					        athfMap.put("sort", "0");
+							apiS1plmEcoRepository.insertAthf(athfMap);
+							//==================== file 처리 end ====================
+						}
+					}
+				}
+			}
+		}catch (Exception e) {
+			throw new Exception(e.getMessage());
+		}
+		
+	}
+	
+}
