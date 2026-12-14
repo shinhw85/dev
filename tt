@@ -1,8 +1,1041 @@
-static String toStr(Object v) {
-    if (v == null) return null;                       // 규격에 따라 "" 로 변경
-    if (v instanceof BigDecimal bd) return bd.toPlainString();
-    if (v instanceof Double || v instanceof Float) {
-        return new BigDecimal(v.toString()).toPlainString();
-    }
-    return String.valueOf(v);
+package smartsuite.app.api.outbound.service;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
+
+import smartsuite.app.api.inbound.sapmd.vendor.repository.ApiSapmdVendorRepository;
+import smartsuite.app.api.outbound.repository.SapmdInterfaceRepository;
+import smartsuite.app.common.shared.Const;
+import smartsuite.app.common.shared.service.SharedService;
+import smartsuite.app.util.StringUtil;
+import smartsuite.exception.CommonException;
+import smartsuite.upload.StdFileService;
+import smartsuite.upload.entity.SimpleMultipartFileItem;
+import smartsuite.upload.util.AthfServiceUtil;
+
+@Service
+public class SapmdInterfaceService {
+	private static final Logger LOG = LoggerFactory.getLogger(SapmmInterfaceService.class);
+	@Autowired
+	private ApiSenderService apiSenderService;
+	
+	@Autowired
+	private SapmdInterfaceRepository sapmdInterfaceRepository;
+	
+	@Autowired
+	private ApiSapmdVendorRepository apiSapmdVendorRepository;
+	
+	@Autowired
+	private SharedService sharedService;
+	
+	@Autowired
+    StdFileService stdFileService;
+	
+	/*
+	 * I/F ID 	: IF_S1SRM_SAPMD_SYNC_006
+	 * I/F DESC : Vendor Master Check
+	 * PGM ID 	: requestVEND_CHECKIN
+	 */
+	@SuppressWarnings("unchecked")
+	public Map<String, Object> requestVEND_CHECKIN(Map<String,Object> param) {
+		Map<String, Object> result = new HashMap<String, Object>();
+		Map<String, Object> sapParam = new HashMap<String, Object>();
+		
+		
+		if(StringUtil.isEmpty((String) param.get("vd_cd"))) {
+			result.put("zstat", "E");
+			result.put("zmsgs", "vd_cd는 필수값입니다.");
+			return result;
+		}
+		
+		// 협력사정보 조회하여 인터페이스 데이터 채우기
+		Map<String, Object> vendorInfo  = sapmdInterfaceRepository.selectVendorInfo(param);
+		if(vendorInfo.isEmpty()){
+			result.put("zstat", "E");
+			result.put("zmsgs", "존재하지 않는 협력사 입니다.");
+			return result;
+		}
+		
+		if(StringUtil.isEmpty((String) vendorInfo.get("bphd_if_doc_id"))) { // 신규
+			sapParam = makeNewDataset(vendorInfo);
+		}else { // IF데이터 활용
+			sapParam = makeDataset(vendorInfo);
+		}		
+		
+		if(Const.isIfAble){
+			try{
+				result = apiSenderService.call("IF_S1SRM_SAPMD_SYNC_006", sapParam);
+				
+				List<Map<String,Object>> msgList= new ArrayList<Map<String,Object>>();
+				msgList = (List<Map<String, Object>>) result.get("et_message");
+				//메세지[ ] 있으면 오류 / 없으면 정상
+				if(!result.containsKey("et_message")) {
+					result.put("zstat", "S");
+					result.put("zmsgs", "Pass");
+					result.put("valid_flg", "Y");
+				}else{
+					// 리턴 메시지 중 업체 정보를 가져와야 하는 경우 IF_S1SRM_SAPMD_SYNC_401 호출하여 인터페이스 테이블 적재
+					String paramBpHeader = "";
+					//if(msgList.size() < 3) {
+						for(Map<String, Object> msgMap : msgList) {
+							if("A".equals(msgMap.get("msgtype"))){
+								paramBpHeader = (String) msgMap.get("msgtext");
+							}
+						}	
+					//}
+					
+					if(!"".equals(paramBpHeader)) {
+						requestVEND_DETAIL(paramBpHeader, (String) vendorInfo.get("vd_cd"));
+						result.put("zstat", "S");
+						result.put("zmsgs", "Pass");
+						result.put("valid_flg", "Y");
+					}else {
+						result.put("zstat", msgList.get(0).get("msgtype"));
+						result.put("zmsgs", msgList.get(0).get("msgtext"));
+						result.put("valid_flg", "N");
+					}
+				}
+				
+			}catch (Exception e){
+				result.put("zstat", "E");
+				result.put("zmsgs", "System Error");
+				result.put("valid_flg","N");
+			}
+		}
+		
+		return result;
+	}
+	/*
+	 * I/F ID 	: IF_S1SRM_SAPMD_ASYNC_007
+	 * I/F DESC : Vendor Master Intbound
+	 * PGM ID 	: requestD4MDZ0502
+	 */
+	@SuppressWarnings("unchecked")
+	public Map<String, Object> requestVEND_IN(Map<String,Object> param) {
+		Map<String, Object> result = new HashMap<String, Object>();
+		Map<String, Object> sapParam = new HashMap<String, Object>();
+		
+		if(StringUtil.isEmpty((String) param.get("vd_cd"))) {
+			result.put("zstat", "E");
+			result.put("zmsgs", "vd_cd는 필수값입니다.");
+			return result;
+		}
+		
+		// 협력사정보 조회하여 인터페이스 데이터 채우기
+		Map<String, Object> vendorInfo  = sapmdInterfaceRepository.selectVendorInfo(param);
+		if(vendorInfo.isEmpty()){
+			result.put("zstat", "E");
+			result.put("zmsgs", "존재하지 않는 협력사 입니다.");
+			return result;
+		}
+		
+		if(StringUtil.isEmpty((String) vendorInfo.get("bphd_if_doc_id"))) {
+			sapParam = makeNewDataset(vendorInfo);
+		}else { // IF데이터 활용
+			sapParam = makeDataset(vendorInfo);
+		}
+		
+		
+		if(Const.isIfAble){
+			try{
+				result = apiSenderService.call("IF_S1SRM_SAPMD_ASYNC_007", sapParam);
+				
+				List<Map<String,Object>> msgList= new ArrayList<Map<String,Object>>();
+				msgList = (List<Map<String, Object>>) result.get("et_message");
+				//메세지[ ] 있으면 오류 / 없으면 정상
+				if(msgList.isEmpty()) {
+					result.put("zstat", "S");
+					result.put("zmsgs", "Pass");
+					result.put("valid_flg", "Y");
+				}else{
+					result.put("zstat", msgList.get(0).get("msgtype"));
+					result.put("zmsgs", msgList.get(0).get("msgtext"));
+					result.put("valid_flg", "N");
+				}
+				
+			}catch (Exception e){
+				result.put("zstat", "E");
+				result.put("zmsgs", "System Error");
+				result.put("valid_flg","N");
+			}
+		}
+		
+		return result;
+	}
+	
+	/*
+	 * I/F ID 	: IF_S1SRM_SAPMD_SYNC_401
+	 * I/F DESC : Vendor Master Detail
+	 * PGM ID 	: 
+	 */
+	@SuppressWarnings("unchecked")
+	public void requestVEND_DETAIL(String paramBpHeader, String paramVdCd) {
+		Map<String, Object> result = new HashMap<String, Object>();
+		Map<String, Object> sapParam = new HashMap<String, Object>();
+		
+		sapParam.put("bp_header", paramBpHeader);
+		
+		if(Const.isIfAble){
+			try{
+				result = apiSenderService.call("IF_S1SRM_SAPMD_SYNC_401", sapParam);
+				
+				String bpHeader = "";
+				String zzsrmcd = "";
+		        String addrno = "";
+		        String lifnr = "";
+		        
+				for(Map<String,Object> bpHeaderMap : (List<Map<String, Object>>) result.get("bp_header")) {
+					bpHeaderMap.put("zzsrmcd", paramVdCd); // MDG에서 보내줄 수 없어서 파라미터 받은 값 사용
+					
+					bpHeader = (String) bpHeaderMap.get("bp_header");
+					zzsrmcd = (String) bpHeaderMap.get("zzsrmcd");
+					
+					String bphdIfDocId = sharedService.generateDocumentNumber("IF");
+					bpHeaderMap.put("if_doc_id", bphdIfDocId);
+					apiSapmdVendorRepository.insertIF_D4MDZ0500_BPHD(bpHeaderMap);
+					
+					
+					if(bpHeaderMap.containsKey("address")) {
+						for(Map<String,Object> bphdaddrMap : (List<Map<String, Object>>) bpHeaderMap.get("address")) {
+							addrno = (String) bphdaddrMap.get("addrno");
+							
+							bphdaddrMap.put("if_doc_id", sharedService.generateDocumentNumber("IF"));
+	                        bphdaddrMap.put("bp_header", bpHeader);
+	                        bphdaddrMap.put("bphd_if_doc_id", bphdIfDocId);
+	                        apiSapmdVendorRepository.insertIF_D4MDZ0500_BPHDADDR(bphdaddrMap);
+	                        
+	                        if(bphdaddrMap.containsKey("ad_postal")) {
+	    						for(Map<String,Object> bphdaddradpostalMap : (List<Map<String, Object>>) bphdaddrMap.get("ad_postal")) {
+	    							bphdaddradpostalMap.put("if_doc_id", sharedService.generateDocumentNumber("IF"));
+	                                bphdaddradpostalMap.put("bp_header", bpHeader);
+	                                bphdaddradpostalMap.put("addrno", addrno);
+	                                bphdaddradpostalMap.put("bphd_if_doc_id", bphdIfDocId);
+	                                apiSapmdVendorRepository.insertIF_D4MDZ0500_BPHDADDRADPOSTAL(bphdaddradpostalMap);
+	    						}
+	                        }
+	                        
+	                        if(bphdaddrMap.containsKey("ad_tel")) {
+	                        	for(Map<String,Object> bphdaddradtelMap : (List<Map<String, Object>>) bphdaddrMap.get("ad_tel")) {
+	                        		bphdaddradtelMap.put("if_doc_id", sharedService.generateDocumentNumber("IF"));
+	                        		bphdaddradtelMap.put("bp_header", bpHeader);
+	                        		bphdaddradtelMap.put("addrno", addrno);
+	                        		bphdaddradtelMap.put("bphd_if_doc_id", bphdIfDocId);
+	                        		apiSapmdVendorRepository.insertIF_D4MDZ0500_BPHDADDRADTEL(bphdaddradtelMap);
+	                        	}
+	                        }
+	                        
+	                        if(bphdaddrMap.containsKey("ad_fax")) {
+	                        	for(Map<String,Object> bphdaddradfaxMap : (List<Map<String, Object>>) bphdaddrMap.get("ad_fax")) {
+	                        		bphdaddradfaxMap.put("if_doc_id", sharedService.generateDocumentNumber("IF"));
+	                        		bphdaddradfaxMap.put("bp_header", bpHeader);
+	                        		bphdaddradfaxMap.put("addrno", addrno);
+	                        		bphdaddradfaxMap.put("bphd_if_doc_id", bphdIfDocId);
+	                        		apiSapmdVendorRepository.insertIF_D4MDZ0500_BPHDADDRADFAX(bphdaddradfaxMap);
+	                        	}
+	                        }
+	                        
+	                        if(bphdaddrMap.containsKey("ad_url")) {
+	                        	for(Map<String,Object> bphdaddradurlMap : (List<Map<String, Object>>) bphdaddrMap.get("ad_url")) {
+	                        		bphdaddradurlMap.put("if_doc_id", sharedService.generateDocumentNumber("IF"));
+	                        		bphdaddradurlMap.put("bp_header", bpHeader);
+	                        		bphdaddradurlMap.put("addrno", addrno);
+	                        		bphdaddradurlMap.put("bphd_if_doc_id", bphdIfDocId);
+	                        		apiSapmdVendorRepository.insertIF_D4MDZ0500_BPHDADDRADURL(bphdaddradurlMap);
+	                        	}
+	                        }
+	                        
+	                        if(bphdaddrMap.containsKey("ad_email")) {
+	                        	for(Map<String,Object> bphdaddrademailMap : (List<Map<String, Object>>) bphdaddrMap.get("ad_email")) {
+	                        		bphdaddrademailMap.put("if_doc_id", sharedService.generateDocumentNumber("IF"));
+	                        		bphdaddrademailMap.put("bp_header", bpHeader);
+	                        		bphdaddrademailMap.put("addrno", addrno);
+	                        		bphdaddrademailMap.put("bphd_if_doc_id", bphdIfDocId);
+	                        		apiSapmdVendorRepository.insertIF_D4MDZ0500_BPHDADDRADEMAIL(bphdaddrademailMap);
+	                        	}
+	                        }
+						}
+					} //address
+					
+					if(bpHeaderMap.containsKey("bp_taxnum")) {
+						for(Map<String,Object> bphdbptaxnumMap : (List<Map<String, Object>>) bpHeaderMap.get("bp_taxnum")) {
+							
+							bphdbptaxnumMap.put("if_doc_id", sharedService.generateDocumentNumber("IF"));
+							bphdbptaxnumMap.put("bp_header", bpHeader);
+							bphdbptaxnumMap.put("bphd_if_doc_id", bphdIfDocId);
+							apiSapmdVendorRepository.insertIF_D4MDZ0500_BPHDBPTAXNUM(bphdbptaxnumMap);
+						}
+					}
+					
+					if(bpHeaderMap.containsKey("bp_vengen")) {
+						for(Map<String,Object> bphdvengenMap : (List<Map<String, Object>>) bpHeaderMap.get("bp_vengen")) {
+							lifnr = (String) bphdvengenMap.get("lifnr");
+							
+							bphdvengenMap.put("if_doc_id", sharedService.generateDocumentNumber("IF"));
+							bphdvengenMap.put("bp_header", bpHeader);
+							bphdvengenMap.put("zzsrmcd", zzsrmcd);
+							bphdvengenMap.put("bphd_if_doc_id", bphdIfDocId);
+							apiSapmdVendorRepository.insertIF_D4MDZ0500_BPHDVENGEN(bphdvengenMap);
+							
+							if(bphdvengenMap.containsKey("bp_compny")) {
+	                        	for(Map<String,Object> bphdvengenbpcomMap : (List<Map<String, Object>>) bphdvengenMap.get("bp_compny")) {
+	                        		bphdvengenbpcomMap.put("if_doc_id", sharedService.generateDocumentNumber("IF"));
+	                        		bphdvengenbpcomMap.put("bp_header", bpHeader);
+	                        		bphdvengenbpcomMap.put("lifnr", lifnr);
+	                        		bphdvengenbpcomMap.put("bphd_if_doc_id", bphdIfDocId);
+	                        		apiSapmdVendorRepository.insertIF_D4MDZ0500_BPHDVENGENBPCOM(bphdvengenbpcomMap);
+	                        	}
+	                        }
+							
+							if(bphdvengenMap.containsKey("bp_porg")) {
+								for(Map<String,Object> bphdvengenbpporgMap : (List<Map<String, Object>>) bphdvengenMap.get("bp_porg")) {
+									bphdvengenbpporgMap.put("if_doc_id", sharedService.generateDocumentNumber("IF"));
+									bphdvengenbpporgMap.put("bp_header", bpHeader);
+									bphdvengenbpporgMap.put("lifnr", lifnr);
+									bphdvengenbpporgMap.put("bphd_if_doc_id", bphdIfDocId);
+									apiSapmdVendorRepository.insertIF_D4MDZ0500_BPHDVENGENBPPORG(bphdvengenbpporgMap);
+								}
+							}
+						}
+					} // bp_vengen
+					
+					// vd 테이블 bphd_if_doc_id 업데이트
+					sapmdInterfaceRepository.updateVdBphdIfDocId(bpHeaderMap);
+					
+				}
+				
+				
+			}catch (Exception e){
+				LOG.info(e.getMessage());
+			}
+		}
+	}
+	
+	/*
+	 * I/F ID 	: IF_S1SRM_SAPMD_SYNC_020
+	 * I/F DESC : [D4-MD] MDG -> CAD : Material Attachment (RFC)
+	 * PGM ID 	: requestZD4MDZ_MDG_TO_CAD
+	 */
+	public Map<String, Object> requestMDG_TO_CAD(String itemCode) {
+		Map<String, Object> result = new HashMap<String, Object>();
+		Map<String, Object> sapParam = new HashMap<String, Object>();
+		sapParam.put("i_matnr", itemCode);
+		
+		try{
+			result = apiSenderService.call("IF_S1SRM_SAPMD_SYNC_020", sapParam);
+			
+			if(!"S".equals(result.get("e_return"))){
+				return result;
+			}
+			String athgUuid = UUID.randomUUID().toString();
+			String url = (String) result.get("e_url");
+			String filename = getFileName((String) result.get("e_docfile"));
+			
+			File file = stdFileService.daDownloadUrl(url, filename, athgUuid);
+			
+			//첨부파일 개별 Upload
+			SimpleMultipartFileItem fileItem = AthfServiceUtil.newMultipartFileItem(
+					UUID.randomUUID().toString(),
+					athgUuid,
+					filename,
+					file
+			);
+			stdFileService.createWithMultipart(fileItem);
+			
+			result.put("athg_uuid", athgUuid);
+			
+		}catch (Exception e){
+			LOG.info(e.getMessage());
+		}
+		return result;
+	}
+	
+	private String getFileName(String path) {
+		if(path == null || path.isEmpty()) {
+			return null;
+		}
+		int idx = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
+		return path.substring(idx + 1);
+	}
+	
+	private Map<String, Object> makeNewDataset(Map<String, Object> vendorInfo) {
+		Map<String,Object> item = new HashMap<String, Object>();
+		Map<String, Object> sapParam = new HashMap<String, Object>();
+		
+		Map<String, Object> bpHeaderMap = new HashMap<String, Object>();
+		Map<String, Object> bpHeaderAddrMap = new HashMap<String, Object>();
+		Map<String, Object> bpHeaderBpVengenMap = new HashMap<String, Object>();
+		
+		List<Map<String,Object>> bpHeaderList = new ArrayList<Map<String,Object>>();
+		List<Map<String,Object>> bpHeaderAddrList = new ArrayList<Map<String,Object>>();
+		List<Map<String,Object>> bpHeaderAddrAdPostalList = new ArrayList<Map<String,Object>>();
+		List<Map<String,Object>> bpHeaderAddrAdTelList = new ArrayList<Map<String,Object>>();
+		List<Map<String,Object>> bpHeaderAddrAdFaxList = new ArrayList<Map<String,Object>>();
+		List<Map<String,Object>> bpHeaderAddrAdUrlList = new ArrayList<Map<String,Object>>();
+		List<Map<String,Object>> bpHeaderAddrAdEmailList = new ArrayList<Map<String,Object>>();
+		List<Map<String,Object>> bpHeaderBpTaxnumList = new ArrayList<Map<String,Object>>();
+		List<Map<String,Object>> bpHeaderBpVengenList = new ArrayList<Map<String,Object>>();
+		List<Map<String,Object>> bpHeaderVengenBpCompnyList = new ArrayList<Map<String,Object>>();
+		List<Map<String,Object>> bpHeaderVengenBpPorgList = new ArrayList<Map<String,Object>>();
+		
+		// 1. BP_HEADER
+		bpHeaderMap = new HashMap<String, Object>();
+		bpHeaderMap.put("bp_header", vendorInfo.get("erp_vd_cd")); 
+		bpHeaderMap.put("zzsrmcd", vendorInfo.get("vd_cd")); 
+		
+		// 2. BP_HEADER-ADDRESS
+		bpHeaderAddrList = new ArrayList<Map<String,Object>>();
+		{
+			bpHeaderAddrMap = new HashMap<String, Object>();
+			bpHeaderAddrMap.put("addrno", ""); // 에스원은 무조건 1건
+			
+			// 3. BP_HEADER-ADDRESS-AD_POSTAL
+			bpHeaderAddrAdPostalList = new ArrayList<Map<String,Object>>();
+			{
+				item = new HashMap<String, Object>();
+				item.put("nation", 		""); // "": 로컬주소, "I" : 영문주소
+				item.put("post_code1", 	vendorInfo.get("zipcd"));
+				item.put("post_code2", 	"");
+				item.put("city1", 		vendorInfo.get("dtl_addr_2"));
+				item.put("city2", 		"");
+				item.put("region", 		"");
+				item.put("title", 		"0003"); //Company 
+				item.put("sort1", 		"");
+				item.put("sort2", 		"");
+				item.put("name1", 		vendorInfo.get("vd_nm")); //업체명
+				item.put("name2", 		"");
+				item.put("name3", 		"");
+				item.put("name4", 		"");
+				item.put("langu", 		"E");
+				item.put("street", 		vendorInfo.get("dtl_addr_1"));
+				item.put("house_num1", 	"");
+				item.put("country",		vendorInfo.get("ctry_ccd"));
+				item.put("po_box", 		"");
+				item.put("transpzone", 	"");
+				item.put("taxjurcode", 	"");
+				item.put("time_zone", 	"UTC+9");
+				bpHeaderAddrAdPostalList.add(item);
+			}
+			bpHeaderAddrMap.put("ad_postal", bpHeaderAddrAdPostalList);
+			
+			// 4. BP_HEADER-ADDRESS-AD_TEL
+			bpHeaderAddrAdTelList = new ArrayList<Map<String,Object>>();
+			if(!StringUtil.isEmpty((String) vendorInfo.get("co_tel"))){
+				item = new HashMap<String, Object>();
+				item.put("consnumber", 	"");
+				item.put("date_from", 	"");
+				item.put("country", 	vendorInfo.get("ctry_ccd"));
+				item.put("tel_number",  StringUtil.replaceAll((String) vendorInfo.get("co_tel"), "-", ""));
+				item.put("tel_extens", 	"");
+				item.put("r3_user", 	"1"); // Telephone '1' Mobile '3'  
+				bpHeaderAddrAdTelList.add(item);
+			}
+			if(!StringUtil.isEmpty((String) vendorInfo.get("ceo_mob"))){
+				item = new HashMap<String, Object>();
+				item.put("consnumber", 	"");
+				item.put("date_from", 	"");
+				item.put("country", 	vendorInfo.get("ctry_ccd"));
+				item.put("tel_number", 	StringUtil.replaceAll((String) vendorInfo.get("ceo_mob"), "-", ""));
+				item.put("tel_extens", 	"");
+				item.put("r3_user", 	"3"); // Telephone '1' Mobile '3'  
+				bpHeaderAddrAdTelList.add(item);
+			}
+			bpHeaderAddrMap.put("ad_tel", bpHeaderAddrAdTelList);
+			
+			// 5. BP_HEADER-ADDRESS-AD_FAX
+			bpHeaderAddrAdFaxList = new ArrayList<Map<String,Object>>();
+			if(!StringUtil.isEmpty((String) vendorInfo.get("co_fax"))){
+				item = new HashMap<String, Object>();
+				item.put("consnumber", 	"");
+				item.put("date_from", 	"");
+				item.put("country", 	vendorInfo.get("ctry_ccd"));
+				item.put("fax_number", 	StringUtil.replaceAll((String) vendorInfo.get("co_fax"), "-", ""));
+				item.put("fax_extens", 	"");
+				bpHeaderAddrAdFaxList.add(item);
+			}
+			bpHeaderAddrMap.put("ad_fax", bpHeaderAddrAdFaxList);
+			
+			// 6. BP_HEADER-ADDRESS-AD_URL
+			bpHeaderAddrAdUrlList = new ArrayList<Map<String,Object>>();
+			if(!StringUtil.isEmpty((String) vendorInfo.get("hmpg_url"))){
+				item = new HashMap<String, Object>();
+				item.put("consnumber", 	"");
+				item.put("date_from", 	"");
+				item.put("uri_addr", 	vendorInfo.get("hmpg_url"));
+				bpHeaderAddrAdUrlList.add(item);
+			}
+			bpHeaderAddrMap.put("ad_url", bpHeaderAddrAdUrlList);
+			
+			// 7. BP_HEADER-ADDRESS-AD_EMAIL
+			bpHeaderAddrAdEmailList = new ArrayList<Map<String,Object>>();
+			if(!StringUtil.isEmpty((String) vendorInfo.get("co_eml"))){
+				item = new HashMap<String, Object>();
+				item.put("consnumber", 	"");
+				item.put("date_from", 	"");
+				item.put("smtp_addr", 	vendorInfo.get("co_eml"));
+				bpHeaderAddrAdEmailList.add(item);
+			}
+			bpHeaderAddrMap.put("ad_email", bpHeaderAddrAdEmailList);
+			
+			bpHeaderAddrList.add(bpHeaderAddrMap);
+		}
+		bpHeaderMap.put("address", bpHeaderAddrList);
+		
+		// 8. BP_HEADER-BP_TAXNUM
+		//주민번호인 경우 'KR1', 사업자번호는 "KR2', 법인번호는'KR3'
+		bpHeaderBpTaxnumList = new ArrayList<Map<String,Object>>();
+		if(!StringUtil.isEmpty((String) vendorInfo.get("bizregno"))){
+			item = new HashMap<String, Object>();
+			item.put("taxtype", vendorInfo.get("ctry_ccd")+"2");
+			item.put("taxnum", 	vendorInfo.get("bizregno"));
+			bpHeaderBpTaxnumList.add(item);
+		}
+		if(!StringUtil.isEmpty((String) vendorInfo.get("corpno"))){
+			item = new HashMap<String, Object>();
+			item.put("taxtype", vendorInfo.get("ctry_ccd")+"3");
+			item.put("taxnum", 	vendorInfo.get("corpno"));
+			bpHeaderBpTaxnumList.add(item);
+		}
+		bpHeaderMap.put("bp_taxnum", bpHeaderBpTaxnumList);
+		
+		// 9. BP_HEADER-BP_VENGEN
+		bpHeaderBpVengenList = new ArrayList<Map<String,Object>>();
+		{
+			bpHeaderBpVengenMap = new HashMap<String, Object>();
+			bpHeaderBpVengenMap.put("lifnr", 		"");
+			bpHeaderBpVengenMap.put("ktokk", 		"LIEF");
+			bpHeaderBpVengenMap.put("kunnr", 		"");
+			bpHeaderBpVengenMap.put("sperr", 		"");
+			bpHeaderBpVengenMap.put("sperm", 		"");
+			bpHeaderBpVengenMap.put("sperq", 		"");
+			bpHeaderBpVengenMap.put("loevm", 		"");
+			bpHeaderBpVengenMap.put("vbund", 		"");
+			bpHeaderBpVengenMap.put("anred", 		"");
+			bpHeaderBpVengenMap.put("j_1kfrepre", 	vendorInfo.get("ceo_nm"));
+			bpHeaderBpVengenMap.put("j_1kftbus", 	vendorInfo.get("biztyp"));
+			bpHeaderBpVengenMap.put("j_1kftind", 	vendorInfo.get("ind"));
+			bpHeaderBpVengenMap.put("stceg", 		"");
+			bpHeaderBpVengenMap.put("nodel", 		"");
+			bpHeaderBpVengenMap.put("zzduns_v", 	"");
+			bpHeaderBpVengenMap.put("zzgiroflg", 	"");
+			bpHeaderBpVengenMap.put("zzcname1", 	"");
+			bpHeaderBpVengenMap.put("zzcname2", 	"");
+			bpHeaderBpVengenMap.put("zztelf1_c", 	"");
+			bpHeaderBpVengenMap.put("zzregdt", 		vendorInfo.get("zzregdt"));
+			bpHeaderBpVengenMap.put("zzregtm", 		vendorInfo.get("zzregtm"));
+			bpHeaderBpVengenMap.put("zzregus", 		vendorInfo.get("zzregus")); //KNOX ID (ERP ID)
+			bpHeaderBpVengenMap.put("zzappdt", 		"");
+			bpHeaderBpVengenMap.put("zzapptm", 		"");
+			bpHeaderBpVengenMap.put("zzappus", 		"");
+			bpHeaderBpVengenMap.put("zzlamdt", 		"");
+			bpHeaderBpVengenMap.put("zzlamtm", 		"");
+			bpHeaderBpVengenMap.put("zzlamus", 		"");
+			bpHeaderBpVengenMap.put("zzsrmsg", 		vendorInfo.get("zzsrmsg")); 
+			bpHeaderBpVengenMap.put("zzort01_v", 	"");
+			bpHeaderBpVengenMap.put("zzstras_v", 	"");
+			bpHeaderBpVengenMap.put("zztype", 		"");
+			bpHeaderBpVengenMap.put("zzqmgrp", 		"");
+			bpHeaderBpVengenMap.put("zztelno", 		"");
+			bpHeaderBpVengenMap.put("zzemail", 		"");
+			bpHeaderBpVengenMap.put("zzsubseq_v", 	"");
+			bpHeaderBpVengenMap.put("zzreason_v", 	"");
+			bpHeaderBpVengenMap.put("zzdokar_v", 	"");
+			bpHeaderBpVengenMap.put("zzdoknr_v", 	"");
+			bpHeaderBpVengenMap.put("zzdoktl_v", 	"");
+			bpHeaderBpVengenMap.put("zzdokvr_v", 	"");
+			bpHeaderBpVengenMap.put("zzinbflgv", 	"");
+			bpHeaderBpVengenMap.put("zzind01_v", 	"");
+			bpHeaderBpVengenMap.put("zzvndtyp", 	"A");
+			bpHeaderBpVengenMap.put("bubkz", 		"");
+			bpHeaderBpVengenMap.put("sexkz", 		"");
+			bpHeaderBpVengenMap.put("stenr", 		"");
+			
+			// 10.BP_HEADER-BP_VENGEN-BP_COMPNY
+			bpHeaderVengenBpCompnyList = new ArrayList<Map<String,Object>>();
+			if(StringUtil.isEmpty((String) vendorInfo.get("zzsrmsg"))) {
+				throw new CommonException("소싱그룹이 존재하지 않습니다.");
+			}
+			String[] zzsrmsgArr =((String) vendorInfo.get("zzsrmsg")).split("(?<=\\G.{2})");
+			Set<String> akontSet = new HashSet<>();
+			for(String zzsrmsg : zzsrmsgArr) {
+				item = new HashMap<String, Object>();
+				
+				String akont = getAkont(zzsrmsg);
+				if(akontSet.contains(akont)) {
+					continue;
+				}
+				akontSet.add(akont);
+				
+				item.put("bukrs", 		vendorInfo.get("bukrs")); // Company code
+				item.put("akont", 		akont); //계정
+				item.put("zuawa", 		"");
+				item.put("fdgrv", 		"");
+				item.put("altkn", 		"");
+				item.put("zterm", 		"P009"); // Terms of Payment Key (4)
+				item.put("reprf", 		""); 
+				item.put("zwels", 		"E"); // List of the Payment Methods to be Considered (10)
+				item.put("zahls", 		"");
+				item.put("sperr", 		"");
+				item.put("loevm", 		"");
+				item.put("qland", 		"");
+				item.put("mindk", 		"");
+				item.put("xpore", 		"");
+				item.put("hbkid", 		"");
+				item.put("ziata_bic", 	"");
+				item.put("repretype", 	"");
+				item.put("zzlogvtyp", 	"");
+				item.put("xverr", 		"");
+				item.put("qsskz", 		"");
+				item.put("eikto", 		"");
+				item.put("zsabe", 		"");
+				item.put("tlfns", 		"");
+				item.put("begru", 		"");
+				item.put("zindt", 		"");
+				item.put("datlz", 		"");
+				item.put("tlfxs", 		"");
+				item.put("intad", 		"");
+				item.put("kverm", 		"");
+				item.put("lnrze", 		"");
+				bpHeaderVengenBpCompnyList.add(item);
+			}
+			bpHeaderBpVengenMap.put("bp_compny", bpHeaderVengenBpCompnyList);
+			
+			// 11.BP_HEADER-BP_VENGEN-BP_PORG
+			bpHeaderVengenBpPorgList = new ArrayList<Map<String,Object>>();
+			Set<String> ekorgSet = new HashSet<>();
+			for(String zzsrmsg : zzsrmsgArr) {
+				item = new HashMap<String, Object>();
+				
+				String ekorg = getEkorg(zzsrmsg);
+				if(ekorgSet.contains(ekorg)) {
+					continue;
+				}
+				ekorgSet.add(ekorg);
+				
+				item.put("ekorg", ekorg); // 구매조직
+				item.put("waers", ""); // KRW (자동완성)
+				item.put("zterm", ""); // P009 (자동완성)
+				item.put("inco1", "");
+				item.put("inco2", "");
+				item.put("kalsk", ""); // 01 (자동완성)
+				item.put("webre", "");
+				item.put("kzabs", "");
+				item.put("kzaut", "");
+				item.put("sperm", "");
+				item.put("loevm", "");
+				item.put("verkf", "");
+				item.put("telf1", "");
+				item.put("bstae", "");
+				bpHeaderVengenBpPorgList.add(item);
+			}
+			bpHeaderBpVengenMap.put("bp_porg", bpHeaderVengenBpPorgList);
+			bpHeaderBpVengenList.add(bpHeaderBpVengenMap);
+		}
+		bpHeaderMap.put("bp_vengen", bpHeaderBpVengenList);
+		
+		bpHeaderList.add(bpHeaderMap);
+		
+		sapParam.put("bp_header", bpHeaderList);
+		return sapParam;
+	}
+	
+	private Map<String, Object> makeDataset(Map<String, Object> vendorInfo) {
+		Map<String,Object> item = new HashMap<String, Object>();
+		Map<String, Object> sapParam = new HashMap<String, Object>();
+		
+		List<Map<String,Object>> bpHeaderList = new ArrayList<Map<String,Object>>();
+        List<Map<String,Object>> bpHeaderAddrList = new ArrayList<Map<String,Object>>();
+        List<Map<String,Object>> bpHeaderAddrAdPostalList = new ArrayList<Map<String,Object>>();
+        List<Map<String,Object>> bpHeaderAddrAdTelList = new ArrayList<Map<String,Object>>();
+        List<Map<String,Object>> bpHeaderAddrAdFaxList = new ArrayList<Map<String,Object>>();
+        List<Map<String,Object>> bpHeaderAddrAdUrlList = new ArrayList<Map<String,Object>>();
+        List<Map<String,Object>> bpHeaderAddrAdEmailList = new ArrayList<Map<String,Object>>();
+        List<Map<String,Object>> bpHeaderBpTaxnumList = new ArrayList<Map<String,Object>>();
+        List<Map<String,Object>> bpHeaderBpVengenList = new ArrayList<Map<String,Object>>();
+        List<Map<String,Object>> bpHeaderVengenBpCompnyList = new ArrayList<Map<String,Object>>();
+        List<Map<String,Object>> bpHeaderVengenBpPorgList = new ArrayList<Map<String,Object>>();
+        
+        Boolean isVendorTypeA = false;
+        
+        Map<String, Object> searchParam = new HashMap<String, Object>();
+        searchParam.put("bphd_if_doc_id", vendorInfo.get("bphd_if_doc_id"));
+        
+        // 1. BP_HEADER
+        bpHeaderList = sapmdInterfaceRepository.selectIF_D4MDZ0500_BPHD(searchParam);
+        for(Map<String,Object> bpHeaderMap : bpHeaderList) {
+        	searchParam.put("bp_header", bpHeaderMap.get("bp_header"));
+        	bpHeaderMap.put("zzsrmcd", vendorInfo.get("vd_cd")); 
+        	
+        	// 벤더타입 체크를 위해 미리 조회
+        	bpHeaderBpVengenList = sapmdInterfaceRepository.selectIF_D4MDZ0500_BPHDVENGEN(searchParam);
+        	if(bpHeaderBpVengenList.isEmpty() || bpHeaderBpVengenList.get(0).get("zzvndtyp") == null || "".equals(bpHeaderBpVengenList.get(0).get("zzvndtyp"))) {
+        		isVendorTypeA = false;        		
+        	}else {
+        		if(((String)bpHeaderBpVengenList.get(0).get("zzvndtyp")).contains("A")) {
+        			isVendorTypeA = true;
+        		}else {
+        			isVendorTypeA = false;        		
+        		}
+        	}
+        	final boolean isVendorTypeAFn = isVendorTypeA;
+        	// 2. BP_HEADER-ADDRESS
+        	bpHeaderAddrList = sapmdInterfaceRepository.selectIF_D4MDZ0500_BPHDADDR(searchParam);
+        	for(Map<String,Object> bpHeaderAddrMap : bpHeaderAddrList) {
+        		searchParam.put("addrno", bpHeaderAddrMap.get("addrno"));
+        		
+        		// 3. BP_HEADER-ADDRESS-AD_POSTAL
+        		bpHeaderAddrAdPostalList = sapmdInterfaceRepository.selectIF_D4MDZ0500_BPHDADDRADPOSTAL(searchParam);
+    	        for(Map<String,Object> ifItem : bpHeaderAddrAdPostalList) {
+    	        	if(StringUtil.isEmpty((String) ifItem.get("nation"))) { //로컬 주소만 관리
+    	        		ifItem.put("post_code1", 	mergeData(ifItem.get("post_code1"), vendorInfo.get("zipcd"), isVendorTypeA));
+    	        		ifItem.put("city1", 		mergeData(ifItem.get("city1"), vendorInfo.get("dtl_addr_2"), isVendorTypeA));
+    	        		ifItem.put("name1", 		mergeData(ifItem.get("name1"), vendorInfo.get("vd_nm"), isVendorTypeA));
+    	        		ifItem.put("street", 		mergeData(ifItem.get("street"), vendorInfo.get("dtl_addr_1"), isVendorTypeA));
+    	        		ifItem.put("country",		mergeData(ifItem.get("country"), vendorInfo.get("ctry_ccd"), isVendorTypeA));
+    	        	}
+    			}
+    	        bpHeaderAddrMap.put("ad_postal", bpHeaderAddrAdPostalList);
+    	        
+    	        // 4. BP_HEADER-ADDRESS-AD_TEL
+    	        bpHeaderAddrAdTelList = sapmdInterfaceRepository.selectIF_D4MDZ0500_BPHDADDRTEL(searchParam);
+
+    	        mergeTel(bpHeaderAddrAdTelList, "1", (String) vendorInfo.get("co_tel"),  vendorInfo.get("ctry_ccd"), isVendorTypeA);
+    	        mergeTel(bpHeaderAddrAdTelList, "3", (String) vendorInfo.get("ceo_mob"), vendorInfo.get("ctry_ccd"), isVendorTypeA);
+
+    	        bpHeaderAddrMap.put("ad_tel", bpHeaderAddrAdTelList);
+    	        
+    	        
+    	        // 5. BP_HEADER-ADDRESS-AD_FAX
+    	        String coFax = (String) vendorInfo.get("co_fax");
+    	        boolean hasVendorCoFax = StringUtils.hasText(coFax);
+
+    	        bpHeaderAddrAdFaxList = sapmdInterfaceRepository.selectIF_D4MDZ0500_BPHDADDRFAX(searchParam);
+    	        // 벤더 타입 A인데 벤더 값이 없으면 IF 데이터 삭제
+    	        bpHeaderAddrAdFaxList.removeIf(row -> isVendorTypeAFn && !hasVendorCoFax);
+
+    	        if (!bpHeaderAddrAdFaxList.isEmpty()) {
+    	            // IF가 베이스, 같은 값이면 vendorInfo 우선
+    	            for (Map<String,Object> ifItem : bpHeaderAddrAdFaxList) {
+    	                ifItem.put("fax_number", mergeData(ifItem.get("fax_number"), coFax, isVendorTypeA));
+    	            }
+    	        } else if (hasVendorCoFax) {
+    	            // IF에 없을 때만 vendorInfo 값 추가
+    	            item = new HashMap<>();
+    	            item.put("consnumber", "");
+    	            item.put("date_from", "");
+    	            item.put("country", vendorInfo.get("ctry_ccd"));
+    	            item.put("fax_number", coFax);
+    	            item.put("fax_extens", "");
+    	            bpHeaderAddrAdFaxList.add(item);
+    	        }
+    	        bpHeaderAddrMap.put("ad_fax", bpHeaderAddrAdFaxList);
+    	        
+    	        // 6. BP_HEADER-ADDRESS-AD_URL
+    	        String hmpgUrl = (String) vendorInfo.get("hmpg_url");
+    	        boolean hasVendorHmpgUrl = StringUtils.hasText(hmpgUrl);
+    	        
+    	        bpHeaderAddrAdUrlList = sapmdInterfaceRepository.selectIF_D4MDZ0500_BPHDADDRURL(searchParam);
+    	        // 벤더 타입 A인데 벤더 값이 없으면 IF 데이터 삭제
+    	        bpHeaderAddrAdUrlList.removeIf(row -> isVendorTypeAFn && !hasVendorHmpgUrl);
+    	        
+    	        if (!bpHeaderAddrAdUrlList.isEmpty()) {
+    	            // IF가 베이스, 같은 값이면 vendorInfo 우선
+    	            for (Map<String,Object> ifItem : bpHeaderAddrAdUrlList) {
+    	                ifItem.put("uri_addr", 	mergeData(ifItem.get("uri_addr"), hmpgUrl, isVendorTypeA));
+    	            }
+    	        } else if (hasVendorHmpgUrl) {
+    	            // IF에 없을 때만 vendorInfo 값 추가
+    	            item = new HashMap<>();
+    	            item.put("consnumber", 	"");
+    				item.put("date_from", 	"");
+    				item.put("uri_addr", 	hmpgUrl);
+    				bpHeaderAddrAdUrlList.add(item);
+    	        }
+    	        bpHeaderAddrMap.put("ad_url", bpHeaderAddrAdUrlList);
+    	        
+    	        // 7. BP_HEADER-ADDRESS-AD_EMAIL
+    	        String coEml = (String) vendorInfo.get("co_eml");
+    	        boolean hasVendorCoEml = StringUtils.hasText(coEml);
+    	        
+    	        bpHeaderAddrAdEmailList = sapmdInterfaceRepository.selectIF_D4MDZ0500_BPHDADDREMAIL(searchParam);
+    	        // 벤더 타입 A인데 벤더 값이 없으면 IF 데이터 삭제
+    	        bpHeaderAddrAdEmailList.removeIf(row -> isVendorTypeAFn && !hasVendorCoEml);
+    	        
+    	        if (!bpHeaderAddrAdEmailList.isEmpty()) {
+    	            // IF가 베이스, 같은 값이면 vendorInfo 우선
+    	            for (Map<String,Object> ifItem : bpHeaderAddrAdEmailList) {
+    	                ifItem.put("smtp_addr", 	mergeData(ifItem.get("smtp_addr"), coEml, isVendorTypeA));
+    	            }
+    	        } else if (hasVendorCoEml) {
+    	            // IF에 없을 때만 vendorInfo 값 추가
+    	            item = new HashMap<>();
+    	            item.put("consnumber", 	"");
+    				item.put("date_from", 	"");
+    				item.put("uri_addr", 	coEml);
+    				bpHeaderAddrAdEmailList.add(item);
+    	        }
+    	        bpHeaderAddrMap.put("ad_email", bpHeaderAddrAdEmailList);
+    	        
+        	} // 2. BP_HEADER-ADDRESS
+        	bpHeaderMap.put("address", bpHeaderAddrList);
+        	
+        	// 8. BP_HEADER-BP_TAXNUM
+        	String ctryCcd = (String)vendorInfo.get("ctry_ccd");
+    		String taxtype2 = ctryCcd+"2";
+    		String taxtype3 = ctryCcd+"3";
+    		
+        	bpHeaderBpTaxnumList = sapmdInterfaceRepository.selectIF_D4MDZ0500_BPHDBPTAXNUM(searchParam);
+        	bpHeaderBpTaxnumList.removeIf(row -> isVendorTypeAFn && taxtype2.equals((String) row.get("taxtype")) && !StringUtils.hasText((String) vendorInfo.get("bizregno")));
+        	bpHeaderBpTaxnumList.removeIf(row -> isVendorTypeAFn && taxtype3.equals((String) row.get("taxtype")) && !StringUtils.hasText((String) vendorInfo.get("corpno")));
+        	for(Map<String,Object> ifItem : bpHeaderBpTaxnumList) {
+        		
+        		//주민번호인 경우 'KR1', 사업자번호는 "KR2', 법인번호는'KR3'
+        		if(taxtype2.equals((String) ifItem.get("taxtype"))) {
+        			ifItem.put("taxnum", 	mergeData(ifItem.get("taxnum"), vendorInfo.get("bizregno"), isVendorTypeA));
+        		}
+        		if(taxtype3.equals((String) ifItem.get("taxtype"))) {
+        			ifItem.put("taxnum", 	mergeData(ifItem.get("taxnum"), vendorInfo.get("corpno"), isVendorTypeA));
+        		}
+	        }
+			
+        	//2026.12.03 MDG에 XX3가 필수로 바뀌면서 인터페이스 데이터에는 없지만 필수 체크함. 인터페이스 데이터 적재 후 협력포털 데이터 추가
+			if(!StringUtil.isEmpty((String) vendorInfo.get("bizregno"))){
+				item = new HashMap<String, Object>();
+				item.put("taxtype", vendorInfo.get("ctry_ccd")+"2");
+				item.put("taxnum", 	vendorInfo.get("bizregno"));
+				bpHeaderBpTaxnumList.removeIf(row -> (vendorInfo.get("ctry_ccd")+"2").equals((String) row.get("taxtype")));
+				bpHeaderBpTaxnumList.add(item);
+			}
+			if(!StringUtil.isEmpty((String) vendorInfo.get("corpno"))){
+				item = new HashMap<String, Object>();
+				item.put("taxtype", vendorInfo.get("ctry_ccd")+"3");
+				item.put("taxnum", 	vendorInfo.get("corpno"));
+				bpHeaderBpTaxnumList.removeIf(row -> (vendorInfo.get("ctry_ccd")+"3").equals((String) row.get("taxtype")));
+				bpHeaderBpTaxnumList.add(item);
+			}
+			bpHeaderMap.put("bp_taxnum", bpHeaderBpTaxnumList);
+			
+			
+			// 9. BP_HEADER-BP_VENGEN
+			for(Map<String,Object> bpHeaderBpVengenMap : bpHeaderBpVengenList) {
+				searchParam.put("lifnr", bpHeaderBpVengenMap.get("lifnr"));
+				
+				if(vendorInfo.get("hold_yn") != null && "Y".equals(vendorInfo.get("hold_yn"))) {
+					bpHeaderBpVengenMap.put("sperr",  "X"); // 차단 여부
+					bpHeaderBpVengenMap.put("loevm",  "X"); // 삭제 여부
+				}else {
+					bpHeaderBpVengenMap.put("sperr",  ""); // 차단 여부
+					bpHeaderBpVengenMap.put("loevm",  ""); // 삭제 여부
+				}
+//				bpHeaderBpVengenMap.put("sperm", 		"");
+				
+				bpHeaderBpVengenMap.put("ktokk", 		StringUtils.hasText((String) bpHeaderBpVengenMap.get("ktokk")) ? bpHeaderBpVengenMap.get("ktokk") : "LIEF");
+				
+				
+				bpHeaderBpVengenMap.put("j_1kfrepre", 	mergeData(bpHeaderBpVengenMap.get("j_1kfrepre"), vendorInfo.get("ceo_nm"), isVendorTypeA));
+				bpHeaderBpVengenMap.put("j_1kftbus", 	mergeData(bpHeaderBpVengenMap.get("j_1kftbus"), vendorInfo.get("biztyp"), isVendorTypeA));
+				bpHeaderBpVengenMap.put("j_1kftind", 	mergeData(bpHeaderBpVengenMap.get("j_1kftind"), vendorInfo.get("ind"), isVendorTypeA));
+//				bpHeaderBpVengenMap.put("zzregdt", 		vendorInfo.get("zzregdt"));
+//				bpHeaderBpVengenMap.put("zzregtm", 		vendorInfo.get("zzregtm"));
+//				bpHeaderBpVengenMap.put("zzregus", 		vendorInfo.get("zzregus")); //KNOX ID (ERP ID)
+				bpHeaderBpVengenMap.put("zzsrmsg", 		mergeData(bpHeaderBpVengenMap.get("zzsrmsg"), vendorInfo.get("zzsrmsg"), isVendorTypeA));
+				
+				if(bpHeaderBpVengenMap.get("zzvndtyp") == null || "".equals(bpHeaderBpVengenMap.get("zzvndtyp"))) {
+					bpHeaderBpVengenMap.put("zzvndtyp", "A");    		
+	        	}else {
+	        		if(!((String)bpHeaderBpVengenMap.get("zzvndtyp")).contains("A")) {
+	        			bpHeaderBpVengenMap.put("zzvndtyp", ((String)bpHeaderBpVengenMap.get("zzvndtyp")) + "A");
+	        		}
+	        	}
+				
+				// 10.BP_HEADER-BP_VENGEN-BP_COMPNY
+				bpHeaderVengenBpCompnyList = sapmdInterfaceRepository.selectIF_D4MDZ0500_BPHDVENGENBPCOM(searchParam);
+				String[] zzsrmsgArr =((String) vendorInfo.get("zzsrmsg")).split("(?<=\\G.{2})");
+				Set<String> akontSet = new HashSet<>();
+				for(String zzsrmsg : zzsrmsgArr) {
+					item = new HashMap<String, Object>();
+					
+					String akont = getAkont(zzsrmsg);
+					if(akontSet.contains(akont)) {
+						continue;
+					}
+					
+					akontSet.add(akont);
+					
+					if(bpHeaderVengenBpCompnyList.stream().anyMatch(map -> akont.equals(map.get("akont")))) {
+						continue;
+					}
+					
+					item.put("bukrs", 		vendorInfo.get("bukrs")); // Company code
+					item.put("akont", 		akont); //계정
+					item.put("zuawa", 		"");
+					item.put("fdgrv", 		"");
+					item.put("altkn", 		"");
+					item.put("zterm", 		"P009"); // Terms of Payment Key (4)
+					item.put("reprf", 		""); 
+					item.put("zwels", 		"E"); // List of the Payment Methods to be Considered (10)
+					item.put("zahls", 		"");
+					item.put("sperr", 		"");
+					item.put("loevm", 		"");
+					item.put("qland", 		"");
+					item.put("mindk", 		"");
+					item.put("xpore", 		"");
+					item.put("hbkid", 		"");
+					item.put("ziata_bic", 	"");
+					item.put("repretype", 	"");
+					item.put("zzlogvtyp", 	"");
+					item.put("xverr", 		"");
+					item.put("qsskz", 		"");
+					item.put("eikto", 		"");
+					item.put("zsabe", 		"");
+					item.put("tlfns", 		"");
+					item.put("begru", 		"");
+					item.put("zindt", 		"");
+					item.put("datlz", 		"");
+					item.put("tlfxs", 		"");
+					item.put("intad", 		"");
+					item.put("kverm", 		"");
+					item.put("lnrze", 		"");
+					bpHeaderVengenBpCompnyList.add(item);
+				}
+				
+//				for(Map<String,Object> ifItem : bpHeaderVengenBpCompnyList) {
+//					ifItem.put("bukrs", 		vendorInfo.get("bukrs")); // Company code
+//					ifItem.put("akont", 		""); //계정
+//					ifItem.put("zterm", 		"P009"); // Terms of Payment Key (4)
+//					ifItem.put("zwels", 		"E"); // List of the Payment Methods to be Considered (10)
+//					ifItem.put("loevm", 	""); // 삭제 여부
+//					if(!akontSet.contains(ifItem.get("akont"))) {
+//						ifItem.put("sperr", "X"); // 차단 여부
+//					}else {
+//						ifItem.put("sperr", ""); // 차단 여부
+//					}
+//				}
+				
+				bpHeaderBpVengenMap.put("bp_compny", bpHeaderVengenBpCompnyList);
+				
+				// 11.BP_HEADER-BP_VENGEN-BP_PORG
+				bpHeaderVengenBpPorgList = sapmdInterfaceRepository.selectIF_D4MDZ0500_BPHDVENGENBPPORG(searchParam);
+				Set<String> ekorgSet = new HashSet<>();
+				for(String zzsrmsg : zzsrmsgArr) {
+					item = new HashMap<String, Object>();
+					
+					String ekorg = getEkorg(zzsrmsg);
+					if(ekorgSet.contains(ekorg)) {
+						continue;
+					}
+					
+					ekorgSet.add(ekorg);
+					
+					if(bpHeaderVengenBpPorgList.stream().anyMatch(map -> ekorg.equals(map.get("ekorg")))) {
+						continue;
+					}
+					
+					item.put("ekorg", ekorg); // 구매조직
+					item.put("waers", ""); // KRW (자동완성)
+					item.put("zterm", ""); // P009 (자동완성)
+					item.put("inco1", "");
+					item.put("inco2", "");
+					item.put("kalsk", ""); // 01 (자동완성)
+					item.put("webre", "");
+					item.put("kzabs", "");
+					item.put("kzaut", "");
+					item.put("sperm", "");
+					item.put("loevm", "");
+					item.put("verkf", "");
+					item.put("telf1", "");
+					item.put("bstae", "");
+					bpHeaderVengenBpPorgList.add(item);
+				}
+//				for(Map<String,Object> ifItem : bpHeaderVengenBpPorgList) {
+//					ifItem.put("ekorg", vendorInfo.get("ekorg")); // 구매조직
+//					ifItem.put("waers", vendorInfo.get("waers")); // KRW (자동완성)
+//					ifItem.put("zterm", ""); // P009 (자동완성)
+//					ifItem.put("inco1", "");
+//					ifItem.put("inco2", "");
+//					ifItem.put("kalsk", ""); // 01 (자동완성)
+//					ifItem.put("loevm", ""); // 삭제 여부
+					// 2026.12.01 소싱그룹별 차단은 mdg로 보내지 않음(조인서 프로 확인)
+//					if(!ekorgSet.contains(ifItem.get("ekorg"))) {
+//						ifItem.put("sperm", "X"); // 차단 여부
+//					}else {
+//						ifItem.put("sperm", ""); // 차단 여부
+//					}
+//				}
+				bpHeaderBpVengenMap.put("bp_porg", bpHeaderVengenBpPorgList);
+			}// 9. BP_HEADER-BP_VENGEN
+			
+			bpHeaderMap.put("bp_vengen", bpHeaderBpVengenList);
+        	
+        } // 1. BP_HEADER
+        
+        sapParam.put("bp_header", bpHeaderList);
+        return sapParam;
+	}
+	
+	private String getEkorg(String zzsrmsg) {
+		return sapmdInterfaceRepository.selectEkorg(zzsrmsg);
+	}
+	
+	private String getAkont(String zzsrmsg) {
+		return sapmdInterfaceRepository.selectAkont(zzsrmsg);
+	}
+	
+	private Object mergeData(Object ifObj, Object vdObj, Boolean isVendorTypeA) {
+		String ifStr = (String) ifObj;
+		String vdStr = (String) vdObj;
+		
+		String result = vdStr; // vdStr로 덮어쓰기(값이 없으면 삭제 개념) : IF 데이터 중 벤더타입에 A가 포함되어 있는 경우 OR vdStr값이 있는 경우
+		
+		if(!isVendorTypeA) {
+			// IF 데이터 중 벤더타입에 A가 포함되지 않는 경우 : vdStr이 없으면 ifStr값을 넣기
+			if(!StringUtils.hasText(vdStr)) {
+				result = ifStr;
+			}
+		}
+		
+		return result;
+	}
+	
+	private void mergeTel(List<Map<String,Object>> list, String r3User, String vendorValue, Object country, boolean isVendorTypeA) {
+		boolean hasVendor = StringUtils.hasText(vendorValue);
+		
+		// 벤더 타입 A인데 벤더 값이 없으면 해당 유형의 IF 데이터 삭제
+		if (isVendorTypeA && !hasVendor) {
+			list.removeIf(row -> r3User.equals(row.get("r3_user")));
+			return;
+		}
+		
+		boolean exists = false;
+		for (Map<String,Object> ifItem : list) {
+			if (r3User.equals(ifItem.get("r3_user"))) {
+			  exists = true;
+			  // IF가 베이스, 같은 값이면 vendorInfo 우선
+			  ifItem.put("tel_number", mergeData(ifItem.get("tel_number"), vendorValue, isVendorTypeA));
+			}
+		}
+		
+		// 3: 해당 유형의 IF 데이터가 없고 벤더 값이 있을 때만 추가
+		if (!exists && hasVendor) {
+			Map<String,Object> item = new HashMap<>();
+			item.put("consnumber", "");
+			item.put("date_from", "");
+			item.put("country", country);
+			item.put("tel_number", vendorValue);
+			item.put("tel_extens", "");
+			item.put("r3_user", r3User);
+			list.add(item);
+		}
+	}
 }
