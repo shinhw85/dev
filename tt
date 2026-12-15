@@ -1,132 +1,187 @@
-@Service
-public class ApiS1plmEcoIfService {
-
-    @Autowired
-    ApiS1plmEcoRepository apiS1plmEcoRepository;
-
-    @Autowired
-    StdFileService stdFileService;
-
-    /** 인터페이스 테이블 저장 - 독립 트랜잭션으로 즉시 커밋 */
-    @Transactional(propagation = Propagation.REQUIRES_NEW, rollbackFor = Exception.class)
-    public void saveEcoIf(ECO item) throws Exception {
-        Map<String, Object> map = new HashMap<>();
-        // ... 기존 map.put 들 (ECO 필드) ...
-        String strEcoNo = (String) map.get("name");
-        map.put("eco_no", strEcoNo);
-
-        apiS1plmEcoRepository.deleteEcoInfo_matl(map);
-
-        // 기존 파일 삭제 (DB 레코드 삭제는 여기서 같이 처리)
-        List<Map<String, Object>> resultList = apiS1plmEcoRepository.findEcoInfoFileList(map);
-        for (Map<String, Object> ret : resultList) {
-            String f_no = (String) ret.get("file_no");
-            if (f_no != null && f_no.length() > 24) {
-                String f_athgUuid = (String) ret.get("eco_no") + f_no.substring(0, 24);
-                stdFileService.removeFileItemsByGroupId(f_athgUuid);
-            }
-        }
-
-        apiS1plmEcoRepository.deleteEcoInfo_file(map);
-        apiS1plmEcoRepository.deleteEcoInfo_dist(map);
-        apiS1plmEcoRepository.deleteEcoInfo(map);
-        apiS1plmEcoRepository.insertEcoInfo(map);
-
-        // DIST
-        if (item.getDistList() != null) {
-            for (DIST dist : item.getDistList()) {
-                Map<String, Object> itemMap = new HashMap<>();
-                itemMap.put("eco_no", strEcoNo);
-                itemMap.put("dist_no", dist.getId());
-                itemMap.put("modelno", dist.getModelNo());
-                itemMap.put("vendorcode", dist.getVendorCode());
-                itemMap.put("applydate", dist.getApplydate());
-                apiS1plmEcoRepository.insertEcoDistInfo(itemMap);
-            }
-        }
-
-        // MATL
-        if (item.getMatlList() != null) {
-            for (MATL matl : item.getMatlList()) {
-                Map<String, Object> itemMap = new HashMap<>();
-                itemMap.put("eco_no", strEcoNo);
-                itemMap.put("part_no", matl.getName());
-                itemMap.put("revision", matl.getRevision());
-                apiS1plmEcoRepository.insertEcoMatlInfo(itemMap);
-            }
-        }
-
-        // FILE (인터페이스 테이블 레코드만)
-        if (item.getFileList() != null) {
-            for (FILE file : item.getFileList()) {
-                Map<String, Object> itemMap = new HashMap<>();
-                itemMap.put("eco_no", strEcoNo);
-                itemMap.put("file_no", file.getId());
-                itemMap.put("filename", file.getFilename());
-                itemMap.put("name", file.getName());
-                apiS1plmEcoRepository.insertEcoFileInfo(itemMap);
-            }
-        }
-    }
-}
-
-
-@Service
-public class ApiS1plmEcoFileService {
-
-    @Autowired ApiS1plmEcoRepository apiS1plmEcoRepository;
-    @Autowired StdFileService stdFileService;
-
-    @Value("#{smartsuiteProperties['smartsuite.upload.path']}")
-    String uploadPath;
-
-    /** 파일 1건 처리. 실패 시 예외를 그대로 던짐 (ATHF insert만 롤백) */
-    @Transactional(propagation = Propagation.REQUIRES_NEW, rollbackFor = Exception.class)
-    public void processFile(String strEcoNo, FILE file) throws Exception {
-        String fileName = file.getFilename();
-        String athgUuid = strEcoNo + file.getId();
-        String id = file.getId();
-        if (id != null && id.length() > 24) {
-            athgUuid = strEcoNo + id.substring(0, 24);
-        }
-
-        File tempFile = stdFileService.daDownload(file.getDocId(), fileName, athgUuid, false);
-        if (tempFile == null) {
-            throw new Exception("파일이 존재하지 않습니다. docid=" + file.getDocId()
-                    + ", fileName=" + fileName + ", athgUuid=" + athgUuid);
-        }
-
-        Path src = tempFile.toPath();
-        if (!Files.isRegularFile(src)) {
-            throw new Exception("임시파일이 존재하지 않습니다. fileName=" + fileName);
-        }
-
-        String athfUuid = UUID.randomUUID().toString();
-        LocalDate today = LocalDate.now();
-        Path baseRoot = Paths.get(uploadPath).toAbsolutePath().normalize();
-        Path dir = baseRoot.resolve(String.valueOf(today.getYear()))
-                .resolve(String.format("%02d", today.getMonthValue()))
-                .resolve(String.format("%02d", today.getDayOfMonth()));
-        Files.createDirectories(dir);
-
-        Path dest = dir.resolve(athfUuid);
-        Files.move(src, dest, StandardCopyOption.ATOMIC_MOVE);
-
-        Map<String, Object> athfMap = new HashMap<>();
-        athfMap.put("athf_uuid", athfUuid);
-        athfMap.put("athg_uuid", athgUuid);
-        athfMap.put("athf_orig_nm", fileName);
-        athfMap.put("athf_nm", athfUuid);
-        athfMap.put("athf_path", baseRoot.relativize(dest).toString());
-        athfMap.put("athf_size", Files.size(dest));
-        athfMap.put("sort", "0");
-
-        try {
-            apiS1plmEcoRepository.insertAthf(athfMap);
-        } catch (Exception e) {
-            // DB 실패 시 이동한 파일 정리
-            Files.deleteIfExists(dest);
-            throw e;
-        }
-    }
-}
+<update id="mergeSourcingCostStep1" parameterType="map">
+		/* isPm.mergeSourcingCostStep1 : 외주비 지급정보 I/F > 업무테이블 이관 */	
+	        MERGE INTO ESIOSCT CT
+	        USING (
+	                SELECT A.YYYYMM       AS BILL_MONTH
+	                     , A.CONT_NO      AS CONT_NO
+	                     , A.SYSGOOD_CD   AS PROD_CD
+	                     , A.ORDERED_PROD AS ITEM_CD
+	                     , A.QUOT_ID	  AS QUOT_ID
+	                     , A.SVCPL_NM     AS CONT_TIT
+	                     , A.DESCRIPTION  AS ITEM_NM
+	                     , VM.VD_CD       AS VD_CD
+	                     , A.CONT_DT      AS CONT_DT
+	                     , A.START_DT     AS OPEN_DT
+	                     , A.END_DT       AS CANCEL_DT
+	                     , A.ZZQT_DT      AS ITEM_ADD_DT
+	                     , A.QTY          AS SETUP_QTY
+	                     , A.USE_DT       AS USE_DURATION
+	                     , A.UNIT_AT      AS ITEM_PRICE
+	                     , A.COST_AT      AS BILL_COST
+	                     , A.COST_AT2     AS BILL_COST2
+	                     , A.CONF_AT      AS CONF_COST
+	                     , 'N'            AS MOD_YN
+	                     , 'Y'            AS MOD_ABLE_YN
+	                     , #{p.usr_id} 	  AS USR_ID
+	                     , now()	 	  AS NOW_DT
+	                  FROM IF_ZSLS008_SRC_COST A
+	                 INNER 
+	                  JOIN ESIVDMT VM
+	                    ON VM.ITEM_CD = A.ORDERED_PROD
+	                 WHERE A.IF_DOC_ID = #{p.if_doc_id}
+	                   AND (CONF_AT != 0 or CONF_AT is null)
+	              ) B
+	           ON (    
+	                    CT.BILL_MONTH = B.BILL_MONTH
+	                AND CT.CONT_NO = B.CONT_NO
+	                AND CT.PROD_CD = B.PROD_CD
+	                AND CT.ITEM_CD = B.ITEM_CD
+	                AND CT.QUOT_ID = B.QUOT_ID
+	              )
+	        WHEN MATCHED 
+	        		 AND CT.MOD_YN = 'Y' 
+	        		 AND CT.PO_NO IS NULL 
+	        	    THEN
+	              UPDATE 
+	                 SET CONT_TIT     = B.CONT_TIT
+	                   , ITEM_NM      = B.ITEM_NM
+	                   , VD_CD        = B.VD_CD
+	                   , CONT_DT      = B.CONT_DT
+	                   , OPEN_DT      = B.OPEN_DT
+	                   , CANCEL_DT    = B.CANCEL_DT
+	                   , ITEM_ADD_DT  = B.ITEM_ADD_DT
+	                   , SETUP_QTY    = B.SETUP_QTY
+	                   , USE_DURATION = B.USE_DURATION
+	                   , ITEM_PRICE   = B.ITEM_PRICE
+	                   , BILL_COST    = B.BILL_COST
+	                   , BILL_COST2   = B.BILL_COST2
+	                   , CONF_COST    = B.CONF_COST
+	                   , MOD_YN       = B.MOD_YN
+	                   , MOD_ABLE_YN  = B.MOD_ABLE_YN
+	                   , STS          = 'U'
+	                   , MODR_ID      = B.USR_ID
+	                   , MOD_DTTM     = B.NOW_DT
+	        WHEN NOT MATCHED THEN
+	              INSERT
+	              (
+	              	TEN_ID
+	              , BILL_MONTH
+	              , CONT_NO
+	              , PROD_CD
+	              , ITEM_CD
+	              , QUOT_ID
+	              , ITEM_NM
+	              , VD_CD
+	              , CONT_TIT
+	              , CONT_DT
+	              , OPEN_DT
+	              , CANCEL_DT
+	              , ITEM_ADD_DT
+	              , SETUP_QTY
+	              , USE_DURATION
+	              , ITEM_PRICE
+	              , BILL_COST
+	              , BILL_COST2
+	              , CONF_COST
+	              , MOD_YN
+	              , MOD_ABLE_YN
+	              , STS
+	              , REGR_ID
+	              , REG_DTTM
+	              ) 
+	              VALUES
+	              (
+	                'SONE'
+	              , B.BILL_MONTH
+	              , B.CONT_NO
+	              , B.PROD_CD
+	              , B.ITEM_CD
+	              , B.QUOT_ID
+	              , B.ITEM_NM
+	              , B.VD_CD
+	              , B.CONT_TIT
+	              , B.CONT_DT
+	              , B.OPEN_DT
+	              , B.CANCEL_DT
+	              , B.ITEM_ADD_DT
+	              , B.SETUP_QTY
+	              , B.USE_DURATION
+	              , B.ITEM_PRICE
+	              , B.BILL_COST
+	              , B.BILL_COST2
+	              , B.CONF_COST
+	              , B.MOD_YN
+	              , B.MOD_ABLE_YN
+	              , 'C'
+	              , B.USR_ID
+	              , B.NOW_DT
+	              )
+	</update>
+	
+	<update id="mergeSourcingCostStep2" parameterType="map">
+		/* isPm.mergeSourcingCostStep2 : 외주비 지급정보 I/F > 업무테이블 이관 */	
+	        MERGE INTO ESIOSCF CF
+	        USING (
+	                SELECT CS.BILL_MONTH
+	                     , CS.VD_CD
+	                     , CS.CONF_YN
+	                     , CT.MOD_ABLE_YN
+	                  FROM (
+	                         SELECT A.YYYYMM       AS BILL_MONTH
+	                              , VM.VD_CD       AS VD_CD
+	                              , 'N'            AS CONF_YN
+	                           FROM IF_ZSLS008_SRC_COST A
+	                          INNER 
+	                           JOIN ESIVDMT VM
+	                             ON VM.ITEM_CD = A.ORDERED_PROD
+	                          WHERE A.IF_DOC_ID = #{p.if_doc_id}
+	                            AND (A.CONF_AT != 0 or A.CONF_AT is null)
+	                          GROUP 
+	                             BY A.YYYYMM, VM.VD_CD
+	                       ) CS                   
+	                 INNER
+	                  JOIN (
+	                         SELECT BILL_MONTH
+	                              , VD_CD
+	                              , MIN(MOD_ABLE_YN) AS MOD_ABLE_YN 
+	                           FROM ESIOSCT
+	                          GROUP 
+	                             BY BILL_MONTH, VD_CD
+	                       ) CT
+	                    ON CT.BILL_MONTH = CS.BILL_MONTH
+	                   AND CT.VD_CD = CS.VD_CD
+	              ) B
+	           ON (    
+	                    CF.BILL_MONTH = B.BILL_MONTH
+	                AND CF.VD_CD = B.VD_CD
+	              )
+	        WHEN MATCHED 
+	        		 AND CF.MOD_ABLE_YN = 'N'
+	                 AND CF.PO_NO IS NULL
+	                 AND CF.CONF_YN != 'Y'
+	                THEN
+	              UPDATE 
+	                 SET CONF_YN     = B.CONF_YN
+	                   , MOD_ABLE_YN = B.MOD_ABLE_YN
+	        WHEN NOT MATCHED THEN
+	              INSERT
+	              (
+	              	TEN_ID
+	              , BILL_MONTH
+	              , VD_CD
+	              , CONF_YN
+	              , MOD_ABLE_YN
+	              , REGR_ID
+	              , REG_DTTM
+	              ) 
+	              VALUES
+	              (
+	                'SONE'
+	              , B.BILL_MONTH
+	              , B.VD_CD
+	              , B.CONF_YN
+	              , B.MOD_ABLE_YN
+	              , #{p.usr_id}
+	              , now()
+	              )
+	</update>
