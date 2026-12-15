@@ -1,187 +1,577 @@
-<update id="mergeSourcingCostStep1" parameterType="map">
-		/* isPm.mergeSourcingCostStep1 : 외주비 지급정보 I/F > 업무테이블 이관 */	
-	        MERGE INTO ESIOSCT CT
-	        USING (
-	                SELECT A.YYYYMM       AS BILL_MONTH
-	                     , A.CONT_NO      AS CONT_NO
-	                     , A.SYSGOOD_CD   AS PROD_CD
-	                     , A.ORDERED_PROD AS ITEM_CD
-	                     , A.QUOT_ID	  AS QUOT_ID
-	                     , A.SVCPL_NM     AS CONT_TIT
-	                     , A.DESCRIPTION  AS ITEM_NM
-	                     , VM.VD_CD       AS VD_CD
-	                     , A.CONT_DT      AS CONT_DT
-	                     , A.START_DT     AS OPEN_DT
-	                     , A.END_DT       AS CANCEL_DT
-	                     , A.ZZQT_DT      AS ITEM_ADD_DT
-	                     , A.QTY          AS SETUP_QTY
-	                     , A.USE_DT       AS USE_DURATION
-	                     , A.UNIT_AT      AS ITEM_PRICE
-	                     , A.COST_AT      AS BILL_COST
-	                     , A.COST_AT2     AS BILL_COST2
-	                     , A.CONF_AT      AS CONF_COST
-	                     , 'N'            AS MOD_YN
-	                     , 'Y'            AS MOD_ABLE_YN
-	                     , #{p.usr_id} 	  AS USR_ID
-	                     , now()	 	  AS NOW_DT
-	                  FROM IF_ZSLS008_SRC_COST A
-	                 INNER 
-	                  JOIN ESIVDMT VM
-	                    ON VM.ITEM_CD = A.ORDERED_PROD
-	                 WHERE A.IF_DOC_ID = #{p.if_doc_id}
-	                   AND (CONF_AT != 0 or CONF_AT is null)
-	              ) B
-	           ON (    
-	                    CT.BILL_MONTH = B.BILL_MONTH
-	                AND CT.CONT_NO = B.CONT_NO
-	                AND CT.PROD_CD = B.PROD_CD
-	                AND CT.ITEM_CD = B.ITEM_CD
-	                AND CT.QUOT_ID = B.QUOT_ID
-	              )
-	        WHEN MATCHED 
-	        		 AND CT.MOD_YN = 'Y' 
-	        		 AND CT.PO_NO IS NULL 
-	        	    THEN
-	              UPDATE 
-	                 SET CONT_TIT     = B.CONT_TIT
-	                   , ITEM_NM      = B.ITEM_NM
-	                   , VD_CD        = B.VD_CD
-	                   , CONT_DT      = B.CONT_DT
-	                   , OPEN_DT      = B.OPEN_DT
-	                   , CANCEL_DT    = B.CANCEL_DT
-	                   , ITEM_ADD_DT  = B.ITEM_ADD_DT
-	                   , SETUP_QTY    = B.SETUP_QTY
-	                   , USE_DURATION = B.USE_DURATION
-	                   , ITEM_PRICE   = B.ITEM_PRICE
-	                   , BILL_COST    = B.BILL_COST
-	                   , BILL_COST2   = B.BILL_COST2
-	                   , CONF_COST    = B.CONF_COST
-	                   , MOD_YN       = B.MOD_YN
-	                   , MOD_ABLE_YN  = B.MOD_ABLE_YN
-	                   , STS          = 'U'
-	                   , MODR_ID      = B.USR_ID
-	                   , MOD_DTTM     = B.NOW_DT
-	        WHEN NOT MATCHED THEN
-	              INSERT
-	              (
-	              	TEN_ID
-	              , BILL_MONTH
-	              , CONT_NO
-	              , PROD_CD
-	              , ITEM_CD
-	              , QUOT_ID
-	              , ITEM_NM
-	              , VD_CD
-	              , CONT_TIT
-	              , CONT_DT
-	              , OPEN_DT
-	              , CANCEL_DT
-	              , ITEM_ADD_DT
-	              , SETUP_QTY
-	              , USE_DURATION
-	              , ITEM_PRICE
-	              , BILL_COST
-	              , BILL_COST2
-	              , CONF_COST
-	              , MOD_YN
-	              , MOD_ABLE_YN
-	              , STS
-	              , REGR_ID
-	              , REG_DTTM
-	              ) 
-	              VALUES
-	              (
-	                'SONE'
-	              , B.BILL_MONTH
-	              , B.CONT_NO
-	              , B.PROD_CD
-	              , B.ITEM_CD
-	              , B.QUOT_ID
-	              , B.ITEM_NM
-	              , B.VD_CD
-	              , B.CONT_TIT
-	              , B.CONT_DT
-	              , B.OPEN_DT
-	              , B.CANCEL_DT
-	              , B.ITEM_ADD_DT
-	              , B.SETUP_QTY
-	              , B.USE_DURATION
-	              , B.ITEM_PRICE
-	              , B.BILL_COST
-	              , B.BILL_COST2
-	              , B.CONF_COST
-	              , B.MOD_YN
-	              , B.MOD_ABLE_YN
-	              , 'C'
-	              , B.USR_ID
-	              , B.NOW_DT
-	              )
-	</update>
-	
-	<update id="mergeSourcingCostStep2" parameterType="map">
-		/* isPm.mergeSourcingCostStep2 : 외주비 지급정보 I/F > 업무테이블 이관 */	
-	        MERGE INTO ESIOSCF CF
-	        USING (
-	                SELECT CS.BILL_MONTH
-	                     , CS.VD_CD
-	                     , CS.CONF_YN
-	                     , CT.MOD_ABLE_YN
-	                  FROM (
-	                         SELECT A.YYYYMM       AS BILL_MONTH
-	                              , VM.VD_CD       AS VD_CD
-	                              , 'N'            AS CONF_YN
-	                           FROM IF_ZSLS008_SRC_COST A
-	                          INNER 
-	                           JOIN ESIVDMT VM
-	                             ON VM.ITEM_CD = A.ORDERED_PROD
-	                          WHERE A.IF_DOC_ID = #{p.if_doc_id}
-	                            AND (A.CONF_AT != 0 or A.CONF_AT is null)
-	                          GROUP 
-	                             BY A.YYYYMM, VM.VD_CD
-	                       ) CS                   
-	                 INNER
-	                  JOIN (
-	                         SELECT BILL_MONTH
-	                              , VD_CD
-	                              , MIN(MOD_ABLE_YN) AS MOD_ABLE_YN 
-	                           FROM ESIOSCT
-	                          GROUP 
-	                             BY BILL_MONTH, VD_CD
-	                       ) CT
-	                    ON CT.BILL_MONTH = CS.BILL_MONTH
-	                   AND CT.VD_CD = CS.VD_CD
-	              ) B
-	           ON (    
-	                    CF.BILL_MONTH = B.BILL_MONTH
-	                AND CF.VD_CD = B.VD_CD
-	              )
-	        WHEN MATCHED 
-	        		 AND CF.MOD_ABLE_YN = 'N'
-	                 AND CF.PO_NO IS NULL
-	                 AND CF.CONF_YN != 'Y'
-	                THEN
-	              UPDATE 
-	                 SET CONF_YN     = B.CONF_YN
-	                   , MOD_ABLE_YN = B.MOD_ABLE_YN
-	        WHEN NOT MATCHED THEN
-	              INSERT
-	              (
-	              	TEN_ID
-	              , BILL_MONTH
-	              , VD_CD
-	              , CONF_YN
-	              , MOD_ABLE_YN
-	              , REGR_ID
-	              , REG_DTTM
-	              ) 
-	              VALUES
-	              (
-	                'SONE'
-	              , B.BILL_MONTH
-	              , B.VD_CD
-	              , B.CONF_YN
-	              , B.MOD_ABLE_YN
-	              , #{p.usr_id}
-	              , now()
-	              )
-	</update>
+package smartsuite.app.common.cert.pki.verification;
+
+import com.crosscert.justoolkit;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+
+import smartsuite.app.common.cert.pki.CertInfo;
+import smartsuite.app.common.cert.pki.SignatureUtil;
+import smartsuite.exception.CommonException;
+
+import java.io.File;
+import java.io.FileNotFoundException;
+import java.io.FileReader;
+import java.io.IOException;
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * @since 2018. 8. 27.
+ * @author sunghyun
+ * ------------------------
+ * 개정이력
+ * 2018. 8. 27. sunghyun : 최초작성
+ * 한국전자인증(Crosscert) 모듈 증명관련 구현체
+ */
+@Service
+public class UsCrossCertVerificationProvider implements VerificationProvider{
+	@Override
+	public String encrypt(byte[] certbuf, int certlen, byte[] contentbuf, int contentlen) {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	@Override
+	public String decrypt(byte[] deckeybuf, int deckeylen, byte[] certbuf, int certlen, byte[] envelopedbuf,
+			int envelopedlen) {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	private static final Logger LOG = LoggerFactory.getLogger(UsCrossCertVerificationProvider.class);
+	private static UsCrossCertVerificationProvider instance = new UsCrossCertVerificationProvider();
+
+	@Value("#{cert['cert.policy']}")
+	private String certPolicy;
+	@Value("#{cert['crosscert.cert.set.conf.path']}")
+	private String certSetConfPath; //NOPMD
+	@Value("#{cert['us.crosscert.license.path']}")
+	private String certLicensePath;
+	@Value("#{cert['client.toolkit.install.url']}")
+	private String clientToolkitInstallUrl;
+
+	@Value("#{cert['client.toolkit.url']}")
+	private String clientToolkitUrl;
+	@Value("#{cert['client.toolkit.multi.url']}")
+	private String clientToolkitMultiUrl;
+
+	@Value("#{cert['client.xml.toolkit.url']}")
+	private String clientXmlToolkitUrl;
+
+	justoolkit USToolkit; //NOPMD
+
+	private String getLicenseFromFile() {
+		StringBuilder license = new StringBuilder();
+		try (FileReader filereader = new FileReader(new File(certLicensePath))) {
+			int singleCh;
+			while ((singleCh = filereader.read()) != -1) {
+				license.append((char) singleCh);
+			}
+		} catch (FileNotFoundException e) {
+			LOG.error("라이선스 파일을 찾을 수 없습니다: {}", certLicensePath);
+		} catch (IOException e) {
+			LOG.error("라이선스 파일 읽기 오류: {}", e.getMessage());
+		}
+		return license.toString().trim();
+	}
+
+	private void init() {
+		try {
+			String license = getLicenseFromFile();
+			USToolkit = new justoolkit(license);
+			USToolkit.init(license);
+		}catch(Exception e) {
+			LOG.error("라이선스 초기화 실패 - {}", e.getMessage());
+			USToolkit = null;
+			throw new CommonException("전자서명 서비스를 사용할 수 없습니다. PKI 라이선스를 확인해주세요.");
+		}
+	}
+
+	/**
+	 * @Author : sunghyun
+	 * @Date   : 2018. 8. 27.
+	 * @Param  : String 서명값
+	 * @Return : String
+	 * 서명값 검증 및 서명 원본 반환
+	 */
+	public String getSource(String signValue){
+		String source = "";
+
+		init();
+
+		try {
+			byte[] binSigndata = USToolkit.UTIL_Base64Decode(signValue);
+
+			// SignedData 검증 (원문 획득)
+			byte[] plainData = USToolkit.CMS_VerifySignedData(binSigndata);
+			source = new String(plainData);
+		}catch(Exception e) {
+			LOG.error("class : " + this.getClass().toString() + "getSource error" + e.toString());
+			throw new CommonException(this.getClass().getName() + ".getSource :" + e.getMessage(), "원문 추출 중 오류 발생");
+		}
+		return source;
+	}
+
+	/**
+	 * @Author : sunghyun
+	 * @Date   : 2018. 8. 27.
+	 * @Param  : String 서명값, boolean 인증서유효성검사 여부
+	 * @Return : void
+	 * 서명값 및 인증서유효성을 검증
+	 */
+	public void verifySignValue(String signValue, boolean certVerification) {
+		// 서명값 검증
+		init();
+
+		byte [] verifier = verifySignValue(signValue);
+
+		try {
+		// 인증서 유효성 검증
+			if(certVerification){
+				validateCert(verifier);
+			}
+		}catch(Exception e) {
+			LOG.error("class : " + this.getClass().toString() + "verifySignValue error : " + e.toString());
+			throw new CommonException(this.getClass().getName() + ".verifySignValue :" + e.getMessage(), "서명검증 중 오류 발생");
+		}
+	}
+
+	/**
+	 * @Author : sunghyun
+	 * @Date   : 2018. 8. 27.
+	 * @Param  : String 서명값
+	 * @Return : Map<String,String>
+	 * 서명값을 검증하고, 서명값으로부터 인증서를 추출하여 반환
+	 */
+	public Map<String, String> getCertInfo(String signValue) {
+		init();
+		long cert = getCertificate(verifySignValue(signValue));
+		Map<String, String> certInfo = makeCertInfoMap(cert);
+		return certInfo;
+	}
+
+	/**
+	 * @Author : sunghyun
+	 * @Date   : 2018. 8. 27.
+	 * @Param  : String 서명값
+	 * @Return : byte[]
+	 * Base64 인코딩된 서명값을 Base64 디코딩하여 반환
+	 */
+//	private byte[] decodeSignValue(String signValue){
+//		byte[] decodedSignValue = null;
+//
+//		try {
+//			byte[] signValueBytes = signValue.getBytes("KSC5601");
+//			decodedSignValue = SignatureUtil.decodeBase64(signValueBytes);
+//		} catch (UnsupportedEncodingException e) {
+//			throw new CommonException(this.getClass().getName() + ".getSource(String) :" + e.getMessage(), "fail to convert bytes (signValue)");
+//		}
+//
+//		return decodedSignValue;
+//	}
+
+	/**
+	 * @Author : sunghyun
+	 * @Date   : 2018. 8. 27.
+	 * @Param  : String 서명값
+	 * @Return : Verifier
+	 * 서명값 검증
+	 */
+	private byte[] verifySignValue(String signValue){
+		byte[] binSigndata;
+		try {
+			binSigndata = USToolkit.UTIL_Base64Decode(signValue);
+
+			// SignedData 검증 (원문 획득)
+			byte[] plainData = USToolkit.CMS_VerifySignedData(binSigndata);
+		}catch(Exception e) {
+			LOG.error("class : " + this.getClass().toString() + "verifySignValue error : " + e.toString());
+			throw new CommonException(this.getClass().getName() + ".verifySignValue :" + e.getMessage(), "원문 추출 중 오류 발생");
+		}
+		return binSigndata;
+	}
+
+	/**
+	 * @Author : sunghyun
+	 * @Date   : 2018. 8. 27.
+	 * @Param  : Verifier
+	 * @Return : Certificate
+	 * 인증서 정보 추출
+	 */
+	private long getCertificate(byte[] binSigndata){
+		String errMsg = "";
+		int errCode = 0;
+		long certobj;
+		try {
+			// SignedData 검증 (원문 획득)
+			byte[] plainData = USToolkit.CMS_VerifySignedData(binSigndata);
+
+			byte[] signedCert = USToolkit.CMS_GetCertWithSignedData(0, binSigndata);
+
+			certobj = USToolkit.CERT_Init(signedCert);
+
+		}catch(Exception e) {
+			LOG.error("class : " + this.getClass().toString() + "getCertificate error : " + e.toString());
+			throw new CommonException(this.getClass().getName()+".validateCert : 인증서 검증 실패", "errorCode : " +  errCode  + " , errorMsg : " + errMsg);
+		}
+		return certobj;
+	}
+
+	/**
+	 * @Author : sunghyun
+	 * @Date   : 2018. 8. 27.
+	 * @Param  : Verifier
+	 * @Return : Certificate
+	 * 인증서 유효성을 검사
+	 */
+	private boolean validateCert(byte[] verifier){
+
+		String errMsg = "";
+		int errCode = 0;
+		try {
+			byte[] signedCert = USToolkit.CMS_GetCertWithSignedData(0, verifier);
+
+			long certobj = USToolkit.CERT_Init(signedCert);
+
+			if(checkCertPolicy(certobj)) {
+				LOG.info("인증서 정책검증 성공");
+			} else {
+				errMsg = "인증서 정책검증 실패 <br>";
+				LOG.error("인증서 정책검증 실패");
+				return false;
+			}
+
+			USToolkit.CERT_Finalize(certobj);
+
+			//인증서 유효성검증 요청
+			boolean bVerifyCert = USToolkit.CERT_VerifyCertificate(USToolkit.UST_CERT_VERIFY_CRL, signedCert);
+
+			if(bVerifyCert){
+				LOG.info("인증서 유효성검증 성공");
+				return true;
+			} else {
+				errCode = USToolkit.API_GetLastErrorCode();
+				errMsg = "인증서 유효성검증 실패 : \r\n" + "LastErr : " + USToolkit.API_GetLastError() + "<br>" + "LastDebugErr : " + USToolkit.API_GetLastDebugError()+ "<br>";
+				LOG.error("인증서 유효성검증 실패 : \r\n" + "LastErr : " + USToolkit.API_GetLastError() + "<br>" + "LastDebugErr : " + USToolkit.API_GetLastDebugError()+ "<br>");
+				LOG.error("에러코드: "+ USToolkit.API_GetLastErrorCode() + "<br>");
+				return false;
+			}
+		}catch(Exception e) {
+			LOG.error("class : " + this.getClass().toString() + "validateCert error : " + e.toString());
+			throw new CommonException(this.getClass().getName()+".validateCert : 인증서 검증 실패", "errorCode : " +  errCode  + " , errorMsg : " + errMsg);
+		}
+	}
+
+	/**
+	 * @Author : sunghyun
+	 * @Date   : 2018. 8. 27.
+	 * @Param  : Certifcate 인증서
+	 * @Return : Map<String,String>
+	 * 인증서 내용을 추출하여 Map형식으로 반환
+	 */
+	private Map<String,String> makeCertInfoMap(long certobj){
+		Map<String, String> certInfo = new HashMap<String,String>();
+		try {
+			certInfo.put("version"       , USToolkit.CERT_GetVersion(certobj));            // 버전
+			certInfo.put("serial"        , USToolkit.CERT_GetSerial(certobj));             // 일련번호
+			certInfo.put("issuer"        , USToolkit.CERT_GetIssuerDN(certobj));             // 발급자 DN
+			certInfo.put("subject"       , USToolkit.CERT_GetSubjectDN(certobj));            // 주체자 DN
+			certInfo.put("subjectAlgId"  , USToolkit.CERT_GetPublicKeyAlgorithm(certobj));       // 공개키 알고리즘
+			certInfo.put("from"          , USToolkit.CERT_GetCertValidityNotBefore(certobj));               // 유효기간 시작
+			certInfo.put("to"            , USToolkit.CERT_GetCertValidityNotAfter(certobj));                 // 유효기간 끝
+			certInfo.put("signatureAlgId", USToolkit.CERT_GetSignatureAlgorithm(certobj));     // 서명 알고리즘
+			certInfo.put("pubkey"        , USToolkit.CERT_GetPublicKeyInfo(certobj));             // 공개키
+			certInfo.put("subjectAltName", USToolkit.CERT_GetSubjectAltName(certobj));     // 주체 대체 이름
+			certInfo.put("keyusage"      , USToolkit.CERT_GetKeyUsage(certobj));           // 키 사용 용도
+			certInfo.put("policy"        , USToolkit.CERT_GetCertPolicy(certobj));             // 보안 정책
+			certInfo.put("authorityKeyId"   , USToolkit.CERT_GetAuthorityKeyIdentifier(certobj));    // 발급자 키 식별자
+			SignatureUtil.printMap(certInfo);
+		}catch(Exception e) {
+			LOG.error("class : " + this.getClass().toString() + "makeCertInfoMap error : " + e.toString());
+			throw new CommonException(this.getClass().getName()+".makeCertInfoMap : 인증서 정보 추출 실패");
+		}
+		return certInfo;
+	}
+
+	public void validateCert(Map<String,Object> certInfo , boolean certVerification){
+
+		init();
+
+		byte[] der = (byte[])certInfo.get("signCert.der");
+		String errMsg = "";
+		int errCode = 0;
+
+		try {
+			long certobj = USToolkit.CERT_Init(der);
+
+			if(checkCertPolicy(certobj)) {
+				LOG.info("인증서 정책검증 성공"+ "<br>");
+			} else {
+				errMsg = "인증서 정책검증 실패 <br>";
+				throw new CommonException(this.getClass().getName()+".validateCert : 인증서 정책검증 실패", "rrorMsg : " + errMsg);
+			}
+
+			USToolkit.CERT_Finalize(certobj);
+
+			//인증서 유효성검증 요청
+			boolean bVerifyCert = USToolkit.CERT_VerifyCertificate(USToolkit.UST_CERT_VERIFY_CRL, der);
+			if(certVerification) {
+				if(bVerifyCert){
+					LOG.info("인증서 유효성검증 성공"+ "<br>");
+					//return true;
+				} else {
+					errCode = USToolkit.API_GetLastErrorCode();
+					errMsg = "인증서 유효성검증 실패 : \r\n" + "LastErr : " + USToolkit.API_GetLastError() + "<br>" + "LastDebugErr : " + USToolkit.API_GetLastDebugError()+ "<br>";
+					LOG.error("인증서 유효성검증 실패 : \r\n" + "LastErr : " + USToolkit.API_GetLastError() + "<br>" + "LastDebugErr : " + USToolkit.API_GetLastDebugError()+ "<br>");
+					LOG.error("에러코드: "+ USToolkit.API_GetLastErrorCode() + "<br>");
+					throw new CommonException(this.getClass().getName()+".validateCert : 인증서 검증 실패", "errorCode : " +  errCode  + " , errorMsg : " + errMsg);
+					//return false;
+				}
+			}
+
+		}catch(Exception e) {
+			LOG.error("class : " + this.getClass().toString() + "validateCert error : " + e.toString());
+			throw new CommonException(this.getClass().getName()+".validateCert : 인증서 검증 실패", "errorCode : " +  errCode  + " , errorMsg : " + errMsg);
+		}
+
+//		//인증서 추출
+//		if(!validateCert(der)) {
+//			throw new CommonException(this.getClass().getName()+".validateCert(Verifier verifier) : fail to validate certificate");
+//		}
+//		//라이센스키 기본 위치는  윈도우 C:\Program Files\NPKI , 리눅스 /usr/local/NPKI이며 변경시 아래 소스를 주석 풀고 경로 작성
+//		cert.SetConfPath(certSetConfPath); //CCLicense.key 파일 기본경로 변경 함수
+//		nRet = cert.ValidateCert(der, der.length, certPolicy, 1);
+//		//인증서 유효성 검사
+//		if(nRet != 0) {
+//			throw new CommonException(this.getClass().getName()+".validateCert(Verifier verifier) : fail to validate certificate", "errorCode : " + cert.errcode + " , errorMsg : " + cert.errmessage);
+//		}
+
+	}
+
+	/**
+	 * @Author : daesung lee
+	 * @Date   : 2019. 2. 28
+	 * @Return : PrivateKey
+	 * 파일 path와 비밀번호로 존재하는 signPri.key에서 PrivateKey 추출
+	 */
+	public void validateCertPasswd(Map<String,Object> certInfo){
+		// privateKey 읽기
+		init();
+
+		byte[]	priKey  = (byte[])certInfo.get("signPri.key");
+		String certPw = (String) certInfo.get("cert_pwd");
+		// privateKey 복호화
+		try {
+			byte[] pkey = USToolkit.CERT_DecryptPrikey(certPw.getBytes(), priKey);
+			if(pkey == null) {
+				throw new CommonException(this.getClass().getName()+".validateCertPasswd(String certPath, String certPw) : fail to validate certificate", "errorCode : " + USToolkit.API_GetLastErrorCode() + " , errorMsg : " + USToolkit.API_GetLastError());
+			}
+		}catch(Exception e) {
+			LOG.error("class : " + this.getClass().toString() + "validateCertPasswd error : " + e.toString());
+			throw new CommonException(this.getClass().getName()+".validateCertPasswd(String certPath, String certPw) : fail to validate certificate", "errorCode : " + USToolkit.API_GetLastErrorCode());
+		}
+/*
+		PrivateKey privateKey = new PrivateKey();
+		int rtn = privateKey.DecryptPriKey(certPw, priKey, priKey.length);
+		if(rtn != 0){
+			throw new CommonException(this.getClass().getName()+".validateCertPasswd(String certPath, String certPw) : fail to validate certificate", "errorCode : " + privateKey.errcode + " , errorMsg : " + privateKey.errmessage);
+		}
+*/
+	}
+
+	/**
+	 * @Author : daesung lee
+	 * @Date   : 2019. 2. 28
+	 * @Param  : CertUtil
+	 * @Return : Map<String,String>
+	 * 인증서 내용을 추출하여 Map형식으로 반환
+	 */
+	public Map<String,String> getCertificatetInfo(Map<String,Object> certFileInfo){
+		byte[] der = (byte[])certFileInfo.get("signCert.der");
+		long certobj;
+		Map<String,String> returnMap = new HashMap<String,String>();
+
+		try {
+			certobj = USToolkit.CERT_Init(der);
+			returnMap = makeCertInfoMap(certobj);
+		}catch(Exception e) {
+			LOG.error("class : " + this.getClass().toString() + "getCertificatetInfo error : " + e.toString());
+			throw new CommonException(this.getClass().getName()+".getCertificatetInfo(Map<String,Object> certFileInfo) : fail to get certificate", "errorCode : " + USToolkit.API_GetLastErrorCode());
+		}
+
+		return returnMap;
+
+/*
+		Certificate cert = new Certificate();
+		int nRet = cert.ExtractCertInfo(der, der.length);
+		if(nRet != 0){
+			throw new CommonException(this.getClass().getName()+".getCertificatetInfo(Map certFileINfo) : fail to extract certificate", "errorCode : " + cert.errcode + " , errorMsg : " + cert.errmessage);
+		}
+		return makeCertInfoMap(cert);
+*/
+
+	}
+
+	/**
+	 * @Author : daesung lee
+	 * @Date   : 2019. 4. 22
+	 * @Param  : String 서명값, boolean 인증서유효성검사 여부 주민/사업자번호 getR 값을 통한 신원확인
+	 * @Return : void
+	 * 서명값 및 인증서유효성을 검증
+	 */
+	public void verifySignValue(String signValue, String rvalue, String ssn, boolean certVerification) {
+		// 서명값 검증
+		init();
+
+		byte [] verifier = verifySignValue(signValue);
+
+		String errMsg = "";
+		int errCode = 0;
+		try {
+			byte[] signedCert = USToolkit.CMS_GetCertWithSignedData(0, verifier);
+
+			byte[] binRval = USToolkit.UTIL_HexStringToBin(rvalue);
+			boolean bVerifyRvalue = USToolkit.CERT_VerifyVID(signedCert, binRval, ssn);
+			if (!bVerifyRvalue) {
+				errMsg = "본인확인 실패 : " + USToolkit.API_GetLastError();
+				LOG.error("인증서 본인확인 실패 : " + errMsg);
+				throw new CommonException(this.getClass().getName() + ".verifySignValue : 본인확인 실패", errMsg);
+			}
+
+			long certobj = USToolkit.CERT_Init(signedCert);
+
+			if(checkCertPolicy(certobj)) {
+				LOG.info("인증서 정책검증 성공"+ "<br>");
+			} else {
+				errMsg = "인증서 정책검증 실패 <br>";
+				throw new CommonException(this.getClass().getName()+".validateCert : 인증서 정책검증 실패", "rrorMsg : " + errMsg);
+			}
+
+			USToolkit.CERT_Finalize(certobj);
+
+			//인증서 유효성검증 요청
+			boolean bVerifyCert = USToolkit.CERT_VerifyCertificate(USToolkit.UST_CERT_VERIFY_CRL, signedCert);
+
+			if(bVerifyCert){
+				LOG.info("인증서 유효성검증 성공"+ "<br>");
+			} else {
+				errCode = USToolkit.API_GetLastErrorCode();
+				errMsg = "인증서 유효성검증 실패 : \r\n" + "LastErr : " + USToolkit.API_GetLastError() + "<br>" + "LastDebugErr : " + USToolkit.API_GetLastDebugError()+ "<br>";
+				LOG.error("인증서 유효성검증 실패 : \r\n" + "LastErr : " + USToolkit.API_GetLastError() + "<br>" + "LastDebugErr : " + USToolkit.API_GetLastDebugError()+ "<br>");
+				LOG.error("에러코드: "+ USToolkit.API_GetLastErrorCode() + "<br>");
+				throw new CommonException(this.getClass().getName()+".validateCert : 인증서 검증 실패", "errorCode : " +  errCode  + " , errorMsg : " + errMsg);
+			}
+		}catch(Exception e) {
+			LOG.error("class : " + this.getClass().toString() + "verifySignValue error : " + e.toString());
+			throw new CommonException(this.getClass().getName()+".validateCert : 인증서 검증 실패", "errorCode : " +  errCode  + " , errorMsg : " + errMsg);
+		}
+/*
+		Verifier verifier = verifySignValue(signValue);
+		Certificate cert = null;
+		// 인증서 유효성 검증
+		if(certVerification){
+			cert = validateCert(verifier);
+			int nRet = cert.VerifyVID(verifier.certbuf, verifier.certlen, rvalue.getBytes(), rvalue.length(), ssn);
+			if(nRet != 0) { //0이면 신원확인 성공
+				throw new CommonException(this.getClass().getName()+".verifySignValue(String signValue, String rvalue, String ssn, boolean certVerification) : fail to validate certificate", "errorCode : " + cert.errcode + " , errorMsg : " + cert.errmessage);
+			}
+		}
+*/
+	}
+
+	/**
+	 * @Author : daesung lee
+	 * @Date   : 2019. 2. 28
+	 * @Param  : CertUtil
+	 * @Return : Map<String,String>
+	 * 인증서 내용을 추출하여 Map형식으로 반환
+	 */
+	private boolean checkCertPolicy(long certobj){
+
+		try {
+			LOG.info("추출한 인증서 정책  : " + USToolkit.CERT_GetCertPolicy(certobj));
+			LOG.info("허용한 인증서 정책  : " + certPolicy);
+
+			if(certPolicy.indexOf(USToolkit.CERT_GetCertPolicy(certobj)) > -1) {
+				LOG.info("사용 가능한 인정서 정책입니다.");
+				return true;
+			}else {
+				LOG.info("사용 불가능한 인정서 정책입니다.");
+				return false;
+			}
+
+		}catch(Exception e) {
+			LOG.error("class : " + this.getClass().toString() + "checkCertPolicy error : " + e.toString());
+			return false;
+		}
+
+
+/*
+		Certificate cert = new Certificate();
+		int nRet = cert.ExtractCertInfo(der, der.length);
+		if(nRet != 0){
+			throw new CommonException(this.getClass().getName()+".getCertificatetInfo(Map certFileINfo) : fail to extract certificate", "errorCode : " + cert.errcode + " , errorMsg : " + cert.errmessage);
+		}
+		return makeCertInfoMap(cert);
+*/
+
+	}
+
+	@Override
+	public String getCertPem(CertInfo certInfo) {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	@Override
+	public void verifySignXml(String signedXml, String kmCertFilePath, String kmPriFilePath, String certPw,
+			String rvalue, String ssn) {
+		// TODO Auto-generated method stub
+
+	}
+
+	@Override
+	public void verifySignXml(String signedXml) {
+		// TODO Auto-generated method stub
+
+	}
+
+	@Override
+	public void verifyCertificate(byte[] certPerm, String rvalue, String ssn, boolean certVerification) {
+		// TODO Auto-generated method stub
+
+	}
+
+	@Override
+	public boolean verifyClientToolkitInstallComplete(String installStatus) {
+		if("BEFORE".equals(installStatus)) {
+			return false;
+		}else if("COMPLETE".equals(installStatus)) {
+			return true;
+		}else{
+			return false;
+		}
+	}
+	@Override
+	public String getClientToolkitInstallUrl() {
+		return clientToolkitInstallUrl;
+	}
+
+	@Override
+	public String getClientToolkitUrl() {
+		return clientToolkitUrl;
+	}
+
+	@Override
+	public String getClientToolkitMultiUrl() {
+		return clientToolkitMultiUrl;
+	}
+
+	@Override
+	public String getClientXmlToolkitUrl() {
+		return clientXmlToolkitUrl;
+	}
+}
+
