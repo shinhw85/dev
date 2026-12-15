@@ -1,83 +1,21 @@
-<update id="mergeESAOGDPAll" parameterType="map">
-/*	apiSapmdDept.mergeESAOGDPAll :  IF 테이블 최신 데이터 기준 부서 전체 merge	*/
-	MERGE INTO DEPT A
-	USING
-	(
-		SELECT  D.DEPTCD
-		       ,D.CORPCD
-		       ,CASE D.COMPCD WHEN 'E80' THEN 'Y1A0' END AS COMPCD
-		       ,D.PDEPTCD
-		       ,D.WERKS
-		       ,D.DHEMPID
-		       ,D.CCCD
-		       ,D.PCCD
-		       ,D.DEPTLVL
-		       ,(SELECT N.DEPTNM
-		           FROM if_a0mdz0210_deptcddeptnm N
-		          WHERE N.TEN_ID = D.TEN_ID
-		            AND N.DEPTCD = D.DEPTCD
-		            AND N.CORPCD = D.CORPCD
-		            AND N.SPRAS  = '3'
-		          ORDER BY N.REG_DTTM DESC, N.IF_DOC_ID DESC
-		          LIMIT 1) AS DEPTNM
-		       ,(SELECT N.DEPTNM
-		           FROM if_a0mdz0210_deptcddeptnm N
-		          WHERE N.TEN_ID = D.TEN_ID
-		            AND N.DEPTCD = D.DEPTCD
-		            AND N.CORPCD = D.CORPCD
-		            AND N.SPRAS  = 'E'
-		          ORDER BY N.REG_DTTM DESC, N.IF_DOC_ID DESC
-		          LIMIT 1) AS DEPTNMEN
-		  FROM (
-		        SELECT DISTINCT ON (TEN_ID, DEPTCD, CORPCD) *
-		          FROM if_a0mdz0210_deptcd
-		         WHERE TEN_ID = #{g.tenant}
-		         ORDER BY TEN_ID, DEPTCD, CORPCD, REG_DTTM DESC, IF_DOC_ID DESC
-		       ) D
-		 WHERE D.COMPCD = 'E80'
-	) B
-	ON
-	(
-		A.TEN_ID		= #{g.tenant}
-		AND A.CO_CD 	= B.COMPCD
-		AND A.DEPT_CD	= B.DEPTCD
-	)
-	WHEN MATCHED THEN
-		UPDATE SET
-			 DEPT_NM		= B.DEPTNM
-			,PAR_DEPT_CD	= COALESCE(B.PDEPTCD, 'ROOT')
-			,WERKS			= B.WERKS
-			,DHEMPID		= B.DHEMPID
-			,CCCD			= B.CCCD
-			,PCCD			= B.PCCD
-			,DEPTLVL		= B.DEPTLVL
-			,USE_YN			= 'Y'
-			,STS			= 'U'
-			,MODR_ID		= 'MDZ'
-			,MOD_DTTM		= #{g.now}
-	WHEN NOT MATCHED THEN
-	INSERT
-	(	 TEN_ID, DEPT_CD, CO_CD, PLT_CD
-		,DEPT_NM, DEPT_NM_EN, PAR_DEPT_CD
-		,WERKS, DHEMPID, CCCD, PCCD, DEPTLVL
-		,USE_YN, STS, REGR_ID, REG_DTTM
-	)
-	VALUES
-	(	 #{g.tenant}
-		,B.DEPTCD
-		,B.COMPCD
-		,COALESCE(B.WERKS, 'ALL')
-		,B.DEPTNM
-		,B.DEPTNMEN
-		,COALESCE(B.PDEPTCD, 'ROOT')
-		,B.WERKS
-		,B.DHEMPID
-		,B.CCCD
-		,B.PCCD
-		,B.DEPTLVL
-		,'Y'
-		,'C'
-		,'MDZ'
-		,#{g.now}
-	)
-</update>
+16:33:54.072 [http-nio-8080-exec-3] DEBUG   org.mybatis.spring.SqlSessionUtils [EID:req-2a4575a6-a182-4f5a-8d64-340a8f36ab61] [SS-ID:A5CE12AC69F517D1BED439A226D92F07.srm11] [USER-ID:?????] - Closing non transactional SqlSession [org.apache.ibatis.session.defaults.DefaultSqlSession@15e8e898][END]
+
+16:33:54.073 [http-nio-8080-exec-3] DEBUG o.s.s.a.i.a.MethodSecurityInterceptor [EID:req-2a4575a6-a182-4f5a-8d64-340a8f36ab61] [SS-ID:A5CE12AC69F517D1BED439A226D92F07.srm11] [USER-ID:?????] - Authorized ReflectiveMethodInvocation: public org.springframework.web.servlet.ModelAndView smartsuite.app.sp.login.bidding.SupplierRootController.completeCertLogin(jakarta.servlet.http.HttpServletRequest,java.util.Map); target is of class [smartsuite.app.sp.login.bidding.SupplierRootController] with attributes [[authorize: 'bypass()', filter: 'null', filterTarget: 'null']][END]
+
+16:33:54.073 [http-nio-8080-exec-3] INFO   s.a.event.CustomSpringEventListener [EID:req-2a4575a6-a182-4f5a-8d64-340a8f36ab61] [SS-ID:A5CE12AC69F517D1BED439A226D92F07.srm11] [USER-ID:?????] - [EventListener Event Call] verifySignValueAndIdentification[END]
+16:33:54.073 [http-nio-8080-exec-3] INFO   s.a.event.CustomSpringEventListener [EID:req-2a4575a6-a182-4f5a-8d64-340a8f36ab61] [SS-ID:A5CE12AC69F517D1BED439A226D92F07.srm11] [USER-ID:?????] - [EventListener Event Call Data] {rvalue=43669a37c9cbf93f4a2b60dcb48c96468da02e69, signValue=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, ssn=1234567890}[END]
+
+
+16:33:54.073 [http-nio-8080-exec-3] INFO   s.a.event.CustomSpringEventListener [EID:req-2a4575a6-a182-4f5a-8d64-340a8f36ab61] [SS-ID:A5CE12AC69F517D1BED439A226D92F07.srm11] [USER-ID:?????] - [EventListener Called service] smartsuite.app.sp.user.service.SupplierUserService.completeCertLogin[END]
+
+16:33:54.078 [http-nio-8080-exec-3] INFO  s.a.c.c.p.v.UsCrossCertVerificationProvider [EID:req-2a4575a6-a182-4f5a-8d64-340a8f36ab61] [SS-ID:A5CE12AC69F517D1BED439A226D92F07.srm11] [USER-ID:?????] - 추출한 인증서 정책  : 1.2.410.200004.5.4.1.2[END]
+16:33:54.078 [http-nio-8080-exec-3] INFO  s.a.c.c.p.v.UsCrossCertVerificationProvider [EID:req-2a4575a6-a182-4f5a-8d64-340a8f36ab61] [SS-ID:A5CE12AC69F517D1BED439A226D92F07.srm11] [USER-ID:?????] - 허용한 인증서 정책  : 1.2.410.200004.5.2.1.1|1.2.410.200004.5.1.1.7|1.2.410.200005.1.1.5|1.2.410.200012.1.1.3|1.2.410.200004.5.4.1.2|1.2.410.200004.5.4.1.3|1.2.410.200004.5.2.1.4[END]
+16:33:54.078 [http-nio-8080-exec-3] INFO  s.a.c.c.p.v.UsCrossCertVerificationProvider [EID:req-2a4575a6-a182-4f5a-8d64-340a8f36ab61] [SS-ID:A5CE12AC69F517D1BED439A226D92F07.srm11] [USER-ID:?????] - 사용 가능한 인정서 정책입니다.[END]
+16:33:54.078 [http-nio-8080-exec-3] INFO  s.a.c.c.p.v.UsCrossCertVerificationProvider [EID:req-2a4575a6-a182-4f5a-8d64-340a8f36ab61] [SS-ID:A5CE12AC69F517D1BED439A226D92F07.srm11] [USER-ID:?????] - 인증서 정책검증 성공<br>[END]
+16:33:54.498 [http-nio-8080-exec-3] ERROR s.a.c.c.p.v.UsCrossCertVerificationProvider [EID:req-2a4575a6-a182-4f5a-8d64-340a8f36ab61] [SS-ID:A5CE12AC69F517D1BED439A226D92F07.srm11] [USER-ID:?????] - class : class smartsuite.app.common.cert.pki.verification.UsCrossCertVerificationProviderverifySignValue error : java.security.SignatureException: Signature length not correct: got 256 but was expecting 384[END]
+16:33:54.498 [http-nio-8080-exec-3] ERROR     s.a.s.l.b.SupplierRootController [EID:req-2a4575a6-a182-4f5a-8d64-340a8f36ab61] [SS-ID:A5CE12AC69F517D1BED439A226D92F07.srm11] [USER-ID:?????] - #################EDOC ERROR#################[END]
+16:33:54.499 [http-nio-8080-exec-3] ERROR     s.a.s.l.b.SupplierRootController [EID:req-2a4575a6-a182-4f5a-8d64-340a8f36ab61] [SS-ID:A5CE12AC69F517D1BED439A226D92F07.srm11] [USER-ID:?????] - Exception msg : smartsuite.app.common.cert.pki.verification.UsCrossCertVerificationProvider.validateCert : 인증서 검증 실패[END]
+16:33:54.499 [http-nio-8080-exec-3] ERROR     s.a.s.l.b.SupplierRootController [EID:req-2a4575a6-a182-4f5a-8d64-340a8f36ab61] [SS-ID:A5CE12AC69F517D1BED439A226D92F07.srm11] [USER-ID:?????] - #################EDOC ERROR#################[END]
+16:33:54.499 [http-nio-8080-exec-3] DEBUG        o.s.web.servlet.view.JstlView [EID:req-2a4575a6-a182-4f5a-8d64-340a8f36ab61] [SS-ID:A5CE12AC69F517D1BED439A226D92F07.srm11] [USER-ID:?????] - View name [certLoginResult], model {result={result_message=smartsuite.app.common.cert.pki.verification.UsCrossCertVerificationProvider.validateCert : 인증서 검증 실패, result_status=E}}[END]
+16:33:54.499 [http-nio-8080-exec-3] DEBUG        o.s.web.servlet.view.JstlView [EID:req-2a4575a6-a182-4f5a-8d64-340a8f36ab61] [SS-ID:A5CE12AC69F517D1BED439A226D92F07.srm11] [USER-ID:?????] - Forwarding to [/WEB-INF/jsp/certLoginResult.jsp][END]
+16:33:54.500 [http-nio-8080-exec-3] DEBUG    o.s.web.servlet.DispatcherServlet [EID:req-2a4575a6-a182-4f5a-8d64-340a8f36ab61] [SS-ID:A5CE12AC69F517D1BED439A226D92F07.srm11] [USER-ID:?????] - Completed 200 OK[END]
