@@ -1,10 +1,30 @@
-<!-- 2) MyBatis: 리스트를 한 번에 upsert -->
+public void depot(HashMap<String,Object> info) {
+		logger.info("EccDataScheduleService : depot.................................");
+		List<String> contCodeList = eccDataScheduleRepository.selectContCodeList();
+		for(String contCode : contCodeList) {
+			Map<String,Object> result = legcuInterfaceService.requestGetDepot(Map.of("cont_code",contCode));
+			if(result == null || "E".equals(result.get("zstat"))) {
+				continue;
+			}
+			
+			if("S".equals(result.get("e_mcode"))) {
+				eccDataScheduleRepository.mergeDepotList((List<Map<String, Object>>) result.get("outtab"));
+			}
+		}
+	}
+
+
 <insert id="mergeDepotList" parameterType="java.util.List">
-    INSERT INTO depot (depot_uuid, cont_code, post, depot)
-    VALUES
-    <foreach collection="list" item="item" separator=",">
-        (#{item.depotUuid}, #{item.contCode}, #{item.post}, #{item.depot})
-    </foreach>
-    ON CONFLICT (cont_code, post)
-    DO UPDATE SET depot = EXCLUDED.depot
-</insert>
+	/* eccData-schedule.mergeDepotList : 차량정보 등록 	*/
+	    INSERT INTO DEPOT (cont_code, post, depot, regr_id)
+	    VALUES
+	    <foreach collection="list" item="item" separator=",">
+	        (#{item.cont_code}, #{item.post}, #{item.depot}, 'SCHEDULER')
+	    </foreach>
+	    ON CONFLICT (cont_code, post)
+	    DO UPDATE SET 
+	    			  depot = EXCLUDED.depot
+	    			, modr_id = SCHEDULER
+	    			, mod_dttm = now()
+	    		WHERE depot.depot IS DISTINCT FROM EXCLUDED.depot
+	</insert>
