@@ -1,47 +1,8 @@
-@Autowired
-private PlatformTransactionManager transactionManager;
-
-private static final Pattern ENC_PATTERN =
-        Pattern.compile("^[A-Za-z0-9+/]{22,}={0,2}$");
+// 공백 없는 ASCII 32자 이상
+private static final Pattern ENC_PATTERN = Pattern.compile("^[\\x21-\\x7E]{32,}$");
 
 private boolean isEncrypted(String v) {
-    return v != null && v.length() % 4 == 0 && ENC_PATTERN.matcher(v).matches();
-}
-
-
-boolean isEnc = "e".equals(param.get("flag"));
-
-// 암호화는 평문만, 복호화는 암호문만 대상
-List<Integer> targets = new ArrayList<>();
-for (int i = 0; i < eg_column_val_List.size(); i++) {
-    if (isEncrypted(eg_column_val_List.get(i)) != isEnc) {
-        targets.add(i);
-    }
-}
-
-TransactionTemplate tx = new TransactionTemplate(transactionManager);
-tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
-log_rCnt = 0;
-
-for (int from = 0; from < targets.size(); from += 1000) {
-    List<Integer> idx = targets.subList(from, Math.min(from + 1000, targets.size()));
-    List<String> chunk = idx.stream().map(eg_column_val_List::get).collect(Collectors.toList());
-
-    // API 호출은 트랜잭션 밖에서
-    List<String> result = isEnc ? egCryptoService.enc(chunk) : egCryptoService.dec(chunk);
-    if (result == null || result.size() != chunk.size()) {
-        throw new IllegalStateException("암복호화 결과 건수 불일치");
-    }
-
-    tx.executeWithoutResult(status -> {
-        for (int i = 0; i < result.size(); i++) {
-            Map<String, Object> p = new HashMap<>();
-            p.put("eg_dt_table", eg_dt_table);
-            p.put("eg_dt_column", eg_dt_column);
-            p.put("eg_dt_column_val", result.get(i));
-            p.put("eg_pks", eg_pks_list.get(idx.get(i)));
-            sampleRepository.updateEgEnc(p);
-        }
-    });
-    log_rCnt += result.size();
+    return v != null
+            && v.indexOf('@') < 0   // 긴 이메일 평문 제외
+            && ENC_PATTERN.matcher(v).matches();
 }
