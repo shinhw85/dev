@@ -9,3 +9,6 @@ private boolean isEncrypted(String v) {
 
 ^(?:[0-9A-Fa-f]{32})+$
 ^[\\x21-\\x7E]{32,}$
+
+
+="SELECT '"&TRIM(A2)&"' AS tbl, '"&TRIM(B2)&"' AS col, count(*) AS total_cnt, count(*) FILTER (WHERE length("&TRIM(B2)&"::text) % 32 <> 0) AS bad_cnt FROM "&TRIM(A2)&" UNION ALL"
