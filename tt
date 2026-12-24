@@ -1,14 +1,1 @@
-// 공백 없는 ASCII 32자 이상
-private static final Pattern ENC_PATTERN = Pattern.compile("^[\\x21-\\x7E]{32,}$");
-
-private boolean isEncrypted(String v) {
-    return v != null
-            && v.indexOf('@') < 0   // 긴 이메일 평문 제외
-            && ENC_PATTERN.matcher(v).matches();
-}
-
-^(?:[0-9A-Fa-f]{32})+$
-^[\\x21-\\x7E]{32,}$
-
-
-="SELECT '"&TRIM(A2)&"' AS tbl, '"&TRIM(B2)&"' AS col, count(*) AS total_cnt, count(*) FILTER (WHERE length("&TRIM(B2)&"::text) % 32 <> 0) AS bad_cnt FROM "&TRIM(A2)&" UNION ALL"
+="SELECT '"&TRIM(A2)&"' AS tbl, '"&TRIM(B2)&"' AS col, count(*) AS bad_cnt FROM "&TRIM(A2)&" WHERE octet_length("&TRIM(B2)&"::text) <> length("&TRIM(B2)&"::text) HAVING count(*) > 0 UNION ALL"
