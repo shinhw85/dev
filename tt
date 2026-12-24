@@ -6,3 +6,6 @@ private boolean isEncrypted(String v) {
             && v.indexOf('@') < 0   // 긴 이메일 평문 제외
             && ENC_PATTERN.matcher(v).matches();
 }
+
+^(?:[0-9A-Fa-f]{32})+$
+^[\\x21-\\x7E]{32,}$
