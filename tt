@@ -1,3 +1,68 @@
-WHERE "&TRIM(B2)&"::text !~ '^([!-~]{32,})?$'
+<select id="findEgList" parameterType="map" resultType="java.util.HashMap">
+  SELECT <foreach collection="pks" item="pk" separator=",">${pk}</foreach>,
+         ${eg_dt_column} AS value
+    FROM ${eg_dt_table}
+   WHERE ${eg_dt_column}::text &lt;&gt; ''
+  <choose>
+    <when test='flag == "e"'>AND ${eg_dt_column}::text !~ '^([!-~]{32})+$'</when>
+    <otherwise>AND ${eg_dt_column}::text ~ '^([!-~]{32})+$'</otherwise>
+  </choose>
+  <if test="lastPks != null">
+    AND (<foreach collection="pks" item="pk" separator=",">${pk}</foreach>)
+        &gt; (<foreach collection="lastPks" item="v" separator=",">#{v}</foreach>)
+  </if>
+   ORDER BY <foreach collection="pks" item="pk" separator=",">${pk}</foreach>
+   LIMIT 1000
+</select>
 
-([0-9A-Fa-f]{32})+를
+
+if (!eg_Identifier.matcher(eg_dt_table).matches()
+        || !eg_Identifier.matcher(eg_dt_column).matches()) {
+    throw new IllegalArgumentException("잘못된 테이블/컬럼명");
+}
+boolean isEnc = "e".equals(param.get("flag"));
+TransactionTemplate tx = new TransactionTemplate(transactionManager);
+tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+
+Map<String, Object> q = new HashMap<>();
+q.put("eg_dt_table", eg_dt_table);
+q.put("eg_dt_column", eg_dt_column);
+q.put("pks", pks);
+q.put("flag", param.get("flag"));
+q.put("lastPks", null);
+int total = 0;
+
+while (true) {
+    List<Map<String, Object>> rows = sampleRepository.findEgList(q);
+    if (rows.isEmpty()) break;
+
+    List<String> values = rows.stream()
+            .map(r -> r.get("value").toString()).collect(Collectors.toList());
+    List<String> result = isEnc ? egCryptoService.enc(values) : egCryptoService.dec(values);
+    if (result == null || result.size() != rows.size()) {
+        throw new IllegalStateException("암복호화 결과 건수 불일치");
+    }
+
+    tx.executeWithoutResult(status -> {
+        for (int i = 0; i < rows.size(); i++) {
+            List<Map<String, Object>> egPks = new ArrayList<>();
+            for (String pk : pks) {
+                Map<String, Object> m = new HashMap<>();
+                m.put("name", pk);
+                m.put("value", rows.get(i).get(pk).toString());
+                egPks.add(m);
+            }
+            Map<String, Object> p = new HashMap<>();
+            p.put("eg_dt_table", eg_dt_table);
+            p.put("eg_dt_column", eg_dt_column);
+            p.put("eg_dt_column_val", result.get(i));
+            p.put("eg_pks", egPks);
+            sampleRepository.updateEgEnc(p);
+        }
+    });
+
+    total += rows.size();
+    Map<String, Object> last = rows.get(rows.size() - 1);
+    q.put("lastPks", pks.stream().map(last::get).collect(Collectors.toList()));
+}
+log_rStr += "\n" + eg_dt_table + "." + eg_dt_column + " ==> " + total + " 건";
