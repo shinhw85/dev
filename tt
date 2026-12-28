@@ -1,68 +1,144 @@
-<select id="findEgList" parameterType="map" resultType="java.util.HashMap">
-  SELECT <foreach collection="pks" item="pk" separator=",">${pk}</foreach>,
-         ${eg_dt_column} AS value
-    FROM ${eg_dt_table}
-   WHERE ${eg_dt_column}::text &lt;&gt; ''
-  <choose>
-    <when test='flag == "e"'>AND ${eg_dt_column}::text !~ '^([!-~]{32})+$'</when>
-    <otherwise>AND ${eg_dt_column}::text ~ '^([!-~]{32})+$'</otherwise>
-  </choose>
-  <if test="lastPks != null">
-    AND (<foreach collection="pks" item="pk" separator=",">${pk}</foreach>)
-        &gt; (<foreach collection="lastPks" item="v" separator=",">#{v}</foreach>)
-  </if>
-   ORDER BY <foreach collection="pks" item="pk" separator=",">${pk}</foreach>
-   LIMIT 1000
-</select>
+public Map<String, Object> testEgColumnUpdate(Map<String, Object> param) {
+		List<Map> egParam = (List<Map>) param.get("list");
+		
+		Integer log_rCnt = 0; 
+		String log_rStr = "\n=================================== ENC/DEC Process Start ===================================";
+		
+		int egCnt = 0;
+		Map<String, Object> egResult = new HashMap<>();
+		
+		for(Map item:egParam) {
+			egCnt += 1;
+			
+			//ex) eg_dt_table: 'cntrdoc_add_item', eg_dt_column: 'a08_vd_pic_email', eg_dt_size: '200', eg_dt_egsize: '280'
+			String eg_dt_table = (String) item.get("eg_dt_table");			//테이블명
+			String eg_dt_column = (String) item.get("eg_dt_column");		//컬럼명
 
+			//=========================================== Select EG Column Value S ===========================================
+			var eg_Identifier = Pattern.compile("^[a-zA-Z_][a-zA-Z0-9_]*$");
+			//pk 조회
+			List<String> pks = sampleRepository.findEgPkColumn(item);
+			
+			if(pks == null || pks.isEmpty()) {
+				throw new IllegalArgumentException("PK가 없는 테이블: " + eg_dt_table);
+			}
+			for (String pk:pks) {
+				if(pks == null || !eg_Identifier.matcher(pk).matches()) {
+					throw new IllegalArgumentException("잘못된 PK 컬럼명 : " + pk);
+				}
+			}
+			
+			if (!eg_Identifier.matcher(eg_dt_table).matches()
+			        || !eg_Identifier.matcher(eg_dt_column).matches()) {
+			    throw new IllegalArgumentException("잘못된 테이블/컬럼명");
+			}
+			boolean isEnc = "e".equals(param.get("flag"));
+			TransactionTemplate tx = new TransactionTemplate(transactionManager);
+			tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
 
-if (!eg_Identifier.matcher(eg_dt_table).matches()
-        || !eg_Identifier.matcher(eg_dt_column).matches()) {
-    throw new IllegalArgumentException("잘못된 테이블/컬럼명");
-}
-boolean isEnc = "e".equals(param.get("flag"));
-TransactionTemplate tx = new TransactionTemplate(transactionManager);
-tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+			Map<String, Object> q = new HashMap<>();
+			q.put("eg_dt_table", eg_dt_table);
+			q.put("eg_dt_column", eg_dt_column);
+			q.put("pks", pks);
+			q.put("flag", param.get("flag"));
+			q.put("lastPks", null);
+			int total = 0;
 
-Map<String, Object> q = new HashMap<>();
-q.put("eg_dt_table", eg_dt_table);
-q.put("eg_dt_column", eg_dt_column);
-q.put("pks", pks);
-q.put("flag", param.get("flag"));
-q.put("lastPks", null);
-int total = 0;
-
-while (true) {
-    List<Map<String, Object>> rows = sampleRepository.findEgList(q);
-    if (rows.isEmpty()) break;
-
-    List<String> values = rows.stream()
-            .map(r -> r.get("value").toString()).collect(Collectors.toList());
-    List<String> result = isEnc ? egCryptoService.enc(values) : egCryptoService.dec(values);
-    if (result == null || result.size() != rows.size()) {
-        throw new IllegalStateException("암복호화 결과 건수 불일치");
-    }
-
-    tx.executeWithoutResult(status -> {
-        for (int i = 0; i < rows.size(); i++) {
-            List<Map<String, Object>> egPks = new ArrayList<>();
-            for (String pk : pks) {
-                Map<String, Object> m = new HashMap<>();
-                m.put("name", pk);
-                m.put("value", rows.get(i).get(pk).toString());
-                egPks.add(m);
-            }
-            Map<String, Object> p = new HashMap<>();
-            p.put("eg_dt_table", eg_dt_table);
-            p.put("eg_dt_column", eg_dt_column);
-            p.put("eg_dt_column_val", result.get(i));
-            p.put("eg_pks", egPks);
-            sampleRepository.updateEgEnc(p);
-        }
-    });
-
-    total += rows.size();
-    Map<String, Object> last = rows.get(rows.size() - 1);
-    q.put("lastPks", pks.stream().map(last::get).collect(Collectors.toList()));
-}
-log_rStr += "\n" + eg_dt_table + "." + eg_dt_column + " ==> " + total + " 건";
+			try {
+				while (true) {
+				    List<Map<String, Object>> rows = sampleRepository.findEgList(q);
+				    if (rows.isEmpty()) break;
+	
+				    List<String> values = rows.stream()
+				            .map(r -> r.get("value").toString()).collect(Collectors.toList());
+				    List<String> result = isEnc ? egCryptoService.enc(values) : egCryptoService.dec(values);
+				    if (result == null || result.size() != rows.size()) {
+				        throw new IllegalStateException("암복호화 결과 건수 불일치");
+				    }
+	
+				    tx.executeWithoutResult(status -> {
+				        for (int i = 0; i < rows.size(); i++) {
+				            List<Map<String, Object>> egPks = new ArrayList<>();
+				            for (String pk : pks) {
+				                Map<String, Object> m = new HashMap<>();
+				                m.put("name", pk);
+				                m.put("value", rows.get(i).get(pk).toString());
+				                egPks.add(m);
+				            }
+				            Map<String, Object> p = new HashMap<>();
+				            p.put("eg_dt_table", eg_dt_table);
+				            p.put("eg_dt_column", eg_dt_column);
+				            p.put("eg_dt_column_val", result.get(i));
+				            p.put("eg_pks", egPks);
+				            sampleRepository.updateEgEnc(p);
+				        }
+				    });
+	
+				    total += rows.size();
+				    Map<String, Object> last = rows.get(rows.size() - 1);
+				    q.put("lastPks", pks.stream().map(last::get).collect(Collectors.toList()));
+				}
+				log_rStr += "\n" + eg_dt_table + "." + eg_dt_column + " ==> " + total + " 건";
+				
+//				
+//				//=========================================== 암복호화 처리 S ===========================================
+//				List<String> result = new ArrayList<String>();
+//				if("e".equals(param.get("flag"))) {		//암호화
+//					result = egCryptoService.enc(eg_column_val_List);	
+//				}else{									//복호화
+//					result = egCryptoService.dec(eg_column_val_List);
+//				}
+				
+				//=========================================== 암복호화 처리 E ===========================================
+				
+				//=========================================== Update EG Column Value S ===========================================
+//				for(int i=0;i<result.size();i++) {
+//					Map<String, Object> enc_param = new HashMap<String, Object>();
+//					enc_param.put("eg_dt_table", eg_dt_table);
+//					enc_param.put("eg_dt_column", eg_dt_column);
+//					enc_param.put("eg_dt_column_val", result.get(i));
+//					enc_param.put("eg_pks", eg_pks_list.get(i));
+//					
+//					sampleRepository.updateEgEnc(enc_param);	
+//				}
+				//=========================================== Update EG Column Value E ===========================================
+				
+				//=========================================== Log 처리 S ===========================================
+//				log_rCnt = result.size();
+				
+				if("e".equals(param.get("flag"))) {		//암호화
+					log_rStr += "\n[암호화 Process] TABLE : " + eg_dt_table + " / COLUMN : " + eg_dt_column + " ==> " + log_rCnt.toString() + " 건";	
+				}else{									//복호화
+					log_rStr += "\n[복호화 Process] TABLE : " + eg_dt_table + " / COLUMN : " + eg_dt_column + " ==> " + log_rCnt.toString() + " 건";
+				}
+				//=========================================== Log 처리 E ===========================================
+				
+				
+			} catch (Exception e) {
+				// TODO Auto-generated catch block
+				e.printStackTrace();
+			}
+		}
+		
+		if(egCnt > 0) {
+			String retStTable = (String) egParam.get(0).get("eg_dt_table");
+			String retEdTable = (String) egParam.get(egParam.size()-1).get("eg_dt_table");
+			
+			String retStColumn = (String) egParam.get(0).get("eg_dt_column");
+			String retEdColumn = (String) egParam.get(egParam.size()-1).get("eg_dt_column");
+			
+			String retStr = "</br>( Start : " + retStTable + " > " + retStColumn + " | End : " + retEdTable + " > " + retEdColumn + " )";
+			
+			egResult.put("result", "s");	
+			egResult.put("message", "수행 완료" + retStr);
+			
+		}else {
+			egResult.put("result", "s");	
+			egResult.put("message", "수행 건 수가 0 건 입니다.");
+		}
+		
+		log_rStr += "\n=================================== ENC/DEC Process End ===================================";
+		LOG.debug(log_rStr);
+		
+		return egResult;
+	}
