@@ -1,0 +1,107 @@
+package smartsuite.mybatis;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import org.apache.ibatis.session.ResultContext;
+import org.apache.ibatis.session.ResultHandler;
+
+/**
+ * 스트리밍(ResultHandler) 조회용 복호화 핸들러.
+ *
+ * MyBatis는 ResultHandler 조회에서 행을 하나씩 핸들러로 넘기고 결과 List는 비워 둔다.
+ * 행마다 EG를 호출하면 너무 느리므로, batchSize 건씩 모아 한 번에 복호화한 뒤
+ * 원래 핸들러에 같은 순서로 전달한다. (메모리에는 최대 batchSize 건만 보관)
+ *
+ * - 쿼리가 끝나면 호출한 쪽(인터셉터)이 flush()로 남은 행을 비운다.
+ * - 원래 핸들러가 stop()을 호출하면 이후 행은 버리고, 다음 행에서 실제 조회도 중단시킨다.
+ * - 복호화가 실패하면 예외가 그대로 전파되어 조회가 실패한다.
+ */
+final class BufferingDecryptHandler implements ResultHandler<Object> {
+
+    private final ResultHandler<Object> delegate;
+    private final int batchSize;
+    private final Consumer<List<Object>> decryptor;   // 행 목록을 제자리에서 복호화
+
+    private final List<Object> buffer = new ArrayList<>();
+    private final Ctx delegateCtx = new Ctx();
+    private boolean stopped;
+
+    BufferingDecryptHandler(ResultHandler<Object> delegate, int batchSize, Consumer<List<Object>> decryptor) {
+        this.delegate = delegate;
+        this.batchSize = Math.max(1, batchSize);
+        this.decryptor = decryptor;
+    }
+
+    @Override
+    public void handleResult(ResultContext<? extends Object> context) {
+        if (stopped) {
+            context.stop();
+            return;
+        }
+        // MyBatis는 같은 context 객체를 재사용하므로 행 객체를 바로 꺼내 둔다.
+        buffer.add(context.getResultObject());
+        if (buffer.size() >= batchSize) {
+            flush();
+        }
+        if (stopped) {
+            context.stop();
+        }
+    }
+
+    /** 모아 둔 행을 복호화해 원래 핸들러로 전달한다. */
+    void flush() {
+        if (buffer.isEmpty()) {
+            return;
+        }
+        List<Object> batch = new ArrayList<>(buffer);
+        buffer.clear();
+        if (stopped) {
+            return;
+        }
+
+        decryptor.accept(batch);
+
+        for (Object row : batch) {
+            delegateCtx.next(row);
+            delegate.handleResult(delegateCtx);
+            if (delegateCtx.isStopped()) {
+                stopped = true;
+                break;
+            }
+        }
+    }
+
+    /** 원래 핸들러에 넘겨 주는 컨텍스트 */
+    private static final class Ctx implements ResultContext<Object> {
+        private Object object;
+        private int count;
+        private boolean stopped;
+
+        void next(Object o) {
+            this.object = o;
+            this.count++;
+        }
+
+        @Override
+        public Object getResultObject() {
+            return object;
+        }
+
+        @Override
+        public int getResultCount() {
+            return count;
+        }
+
+        @Override
+        public boolean isStopped() {
+            return stopped;
+        }
+
+        @Override
+        public void stop() {
+            stopped = true;
+        }
+    }
+}
