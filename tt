@@ -1,203 +1,128 @@
-sudo -u jenkins -H ssh -i /home/.ssh/id_rsa_prod 계정@WAS1_IP
-
-sudo -u jenkins -H ssh-keygen -F WAS1_IP
-
-upstream was_all { server WAS1_IP:8080; server WAS2_IP:8080; }
-upstream was1    { server WAS1_IP:8080; server WAS2_IP:8080 backup; }
-upstream was2    { server WAS2_IP:8080; server WAS1_IP:8080 backup; }
-
-# JSESSIONID 끝의 .was1 / .was2로 대상 결정
-map $cookie_JSESSIONID $target {
-    ~\.was1$  was1;
-    ~\.was2$  was2;
-    default   was_all;
-}
-
-server {
-    listen 80;
-    server_name 도메인;
-    client_max_body_size 100m;   # 업로드 크기에 맞게
-
-    location / {
-        proxy_pass http://$target;
-        proxy_set_header Host              $host;
-        proxy_set_header X-Real-IP         $remote_addr;
-        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-    }
-}
-
-
-
-
-<Connector port="8080" protocol="HTTP/1.1"/>
-
-<Engine name="Catalina" defaultHost="localhost" jvmRoute="was1">
-  <Valve className="org.apache.catalina.valves.RemoteIpValve"
-         remoteIpHeader="X-Forwarded-For"
-         protocolHeader="X-Forwarded-Proto"/>
-
-
-
-
-
-네, **2대 모두 각각 설정해야 합니다.** 같은 도메인의 **인증서와 개인키를 똑같이** 넣고, L4는 443을 복호화 없이 두 웹서버로 넘기면(passthrough) 됩니다.
-
-앞의 `server` 블록에서 `listen 80;`을 아래처럼 바꾸세요.
-
-```nginx
-server {
-    listen 443 ssl;
-    server_name 도메인;
-
-    ssl_certificate     /etc/nginx/ssl/fullchain.pem;  # 서버 + 중간 인증서
-    ssl_certificate_key /etc/nginx/ssl/private.key;
-    ssl_protocols       TLSv1.2 TLSv1.3;
-
-    # client_max_body_size, location 블록은 그대로
-}
-
-server {
-    listen 80;
-    server_name 도메인;
-    return 301 https://$host$request_uri;
-}
-```
-
-- `X-Forwarded-Proto $scheme`은 자동으로 `https`가 되므로 그대로 두면 됩니다.
-- L4에서 80과 443을 모두 넘기고, 헬스체크 대상 포트도 확인하세요.
-- 인증서를 갱신할 때는 2대 모두 교체한 뒤 `nginx -t && nginx -s reload`를 실행하세요.
-- passthrough에서는 Nginx가 보는 접속 IP가 L4 주소일 수 있습니다. 실제 사용자 IP가 필요하면 L4의 소스 IP 보존 설정을 확인하세요.
-
-
-
-인증서를 준비해서 웹서버 2대에 같은 파일을 넣고 Nginx에 연결하면 됩니다. 인증서를 이미 받았다면 3번부터 하세요.
-
-**1. 개인키와 CSR 생성 (한 대에서만)**
-
-```bash
-openssl req -new -newkey rsa:2048 -nodes \
-  -keyout private.key -out domain.csr \
-  -subj "/C=KR/O=회사명/CN=도메인" \
-  -addext "subjectAltName=DNS:도메인"
-```
-
-**2. 인증서 발급**
-
-`domain.csr`을 사내 CA 담당자나 인증기관에 보내 발급받습니다. `private.key`는 보내지 않습니다.
-
-**3. 체인 파일 생성 (서버 인증서가 먼저)**
-
-```bash
-cat server.crt intermediate.crt > fullchain.pem
-```
-
-**4. 웹서버 2대에 배치**
-
-```bash
-sudo mkdir -p /etc/nginx/ssl
-sudo cp fullchain.pem private.key /etc/nginx/ssl/
-sudo chmod 600 /etc/nginx/ssl/private.key
-```
-
-**5. Nginx 설정 후 적용**
-
-바로 앞 답변의 `server` 블록을 넣고 실행합니다.
-
-```bash
-sudo nginx -t && sudo systemctl reload nginx
-sudo firewall-cmd --permanent --add-service=https && sudo firewall-cmd --reload
-```
-
-**6. 확인 (웹서버별로)**
-
-```bash
-openssl s_client -connect 웹서버IP:443 -servername 도메인 </dev/null
-```
-
-`Verify return code: 0 (ok)`가 나오면 정상입니다. 사내 CA라면 `-CAfile 사내루트.crt`를 붙이고, 사용자 PC에도 루트 인증서가 설치되어 있어야 합니다.
-
-`Permission denied`가 나오면 SELinux 문맥을 확인하세요 (`sudo restorecon -Rv /etc/nginx/ssl`). Nginx를 Docker로 띄웠다면 인증서 폴더를 볼륨으로 연결하고 443 포트를 열어야 합니다.
-
-
-
-**두 도메인을 모두 담은 인증서(SAN) 하나**를 발급받는 것이 가장 간단합니다. `*.bb.co.kr` 와일드카드 인증서가 있다면 그것으로도 둘 다 됩니다.
-
-**1. CSR 생성**
-
-```bash
-openssl req -new -newkey rsa:2048 -nodes \
-  -keyout private.key -out domain.csr \
-  -subj "/C=KR/O=회사명/CN=aaa.bb.co.kr" \
-  -addext "subjectAltName=DNS:aaa.bb.co.kr,DNS:aaa-in.bb.co.kr"
-```
-
-**2. Nginx (`server_name`에 둘 다)**
-
-```nginx
-server {
-    listen 443 ssl;
-    server_name aaa.bb.co.kr aaa-in.bb.co.kr;
-
-    ssl_certificate     /etc/nginx/ssl/fullchain.pem;
-    ssl_certificate_key /etc/nginx/ssl/private.key;
-    # 나머지는 그대로
-}
-
-server {
-    listen 80;
-    server_name aaa.bb.co.kr aaa-in.bb.co.kr;
-    return 301 https://$host$request_uri;
-}
-```
-
-**인증서를 도메인별로 따로 받았다면** 443 `server` 블록을 2개 만들고, 각각 `server_name`과 인증서 경로를 다르게 지정하세요.
-
-**두 도메인일 때 확인할 것**
-
-- 쿠키는 도메인별로 따로라서, 한쪽에서 로그인해도 다른 쪽은 다시 로그인해야 합니다.
-- SAML을 두 도메인에서 모두 쓴다면 IdP에 **ACS URL 2개를 모두 등록**해야 합니다. SP 설정의 주소는 `{baseUrl}`을 쓰고 고정값은 피하세요.
-- `Host $host` 설정은 유지해야 접속한 도메인이 Tomcat에 그대로 전달됩니다.
-
-**Jenkins가 실행되는 계정으로** 운영 WAS에 한 번 접속해 `yes`를 입력하면 저장됩니다.
-
-```bash
-sudo -u jenkins -H ssh -i /home/.ssh/id_rsa_prod 계정@WAS1_IP
-```
-
-```
-ED25519 key fingerprint is SHA256:xxxx...
-Are you sure you want to continue connecting (yes/no/[fingerprint])? yes
-```
-
-WAS2도 똑같이 하세요.
-
-**`yes` 전에 지문 확인**
-
-해당 WAS 콘솔에서 아래 명령을 실행해 나온 값과 화면의 지문이 같은지 비교합니다.
-
-```bash
-ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
-```
-
-**저장 확인**
-
-```bash
-sudo -u jenkins -H ssh-keygen -F WAS1_IP
-```
-
-**참고**
-
-- 저장 위치는 실행 계정 홈의 `.ssh/known_hosts`입니다. Jenkins 계정이 `jenkins`가 아니면 위 명령의 계정명을 바꾸세요. 잡에 `whoami`를 넣으면 확인할 수 있습니다.
-- Jenkins가 Docker 컨테이너라면 컨테이너 안에서 접속해야 하고, 홈 디렉터리를 볼륨으로 보존해야 합니다.
-- 배포 명령의 IP 대신 호스트명을 쓴다면 **그 호스트명으로** 접속해 등록하세요.
-
-
-ssh-keygen -t rsa -b 4096 -f /home/.ssh/id_rsa_prod -N ""
-
-ssh-keygen -t ed25519 -f /home/.ssh/id_rsa_prod -N ""
-ssh-copy-id -i /home/.ssh/id_rsa_prod.pub 계정@WAS1_IP
-ssh-copy-id -i /home/.ssh/id_rsa_prod.pub 계정@WAS2_IP
+15:23:46.811 [main] WARN  o.s.w.c.s.AnnotationConfigWebApplicationContext [EID:] [SS-ID:] [USER-ID:] - Exception encountered during context initialization - cancelling refresh attempt: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'edocInitSettings' defined in class path resource [smartsuite/config/module/EdocConfiguration.class]: /app/JAVA/jdk-17.0.0.1/lib/libfontmanager.so: libfreetype.so.6: cannot open shared object file: No such file or directory[END]
+15:23:46.812 [main] INFO     com.zaxxer.hikari.pool.HikariPool [EID:] [SS-ID:] [USER-ID:] - HikariCP pool HikariPool-1 is shutting down.[END]
+15:23:46.823 [main] DEBUG      o.s.b.f.s.DisposableBeanAdapter [EID:] [SS-ID:] [USER-ID:] - Custom destroy method 'shutdown' on bean with name 'cxf' completed[END]
+15:23:46.825 [main] DEBUG      o.s.b.f.s.DisposableBeanAdapter [EID:] [SS-ID:] [USER-ID:] - Custom destroy method 'shutdown' on bean with name 'migrationSupport' completed[END]
+15:23:46.825 [main] INFO     o.s.s.quartz.SchedulerFactoryBean [EID:] [SS-ID:] [USER-ID:] - Shutting down Quartz Scheduler[END]
+15:23:46.825 [main] INFO       org.quartz.core.QuartzScheduler [EID:] [SS-ID:] [USER-ID:] - Scheduler defaultScheduler_$_A-A-EC2-SRM-WAS01P1798611816580 shutting down.[END]
+15:23:46.825 [main] INFO       org.quartz.core.QuartzScheduler [EID:] [SS-ID:] [USER-ID:] - Scheduler defaultScheduler_$_A-A-EC2-SRM-WAS01P1798611816580 paused.[END]
+15:23:46.825 [main] DEBUG    org.quartz.simpl.SimpleThreadPool [EID:] [SS-ID:] [USER-ID:] - Shutting down threadpool...[END]
+15:23:46.825 [main] DEBUG    org.quartz.simpl.SimpleThreadPool [EID:] [SS-ID:] [USER-ID:] - Shutdown of threadpool complete.[END]
+15:23:46.825 [main] DEBUG o.s.s.quartz.LocalDataSourceJobStore [EID:] [SS-ID:] [USER-ID:] - JobStore background threads shutdown.[END]
+15:23:46.825 [main] INFO       org.quartz.core.QuartzScheduler [EID:] [SS-ID:] [USER-ID:] - Scheduler defaultScheduler_$_A-A-EC2-SRM-WAS01P1798611816580 shutdown complete.[END]
+15:23:46.828 [main] INFO  o.s.o.j.LocalContainerEntityManagerFactoryBean [EID:] [SS-ID:] [USER-ID:] - Closing JPA EntityManagerFactory for persistence unit 'smartsuite'[END]
+15:23:46.829 [main] INFO     com.zaxxer.hikari.pool.HikariPool [EID:] [SS-ID:] [USER-ID:] - HikariCP pool HikariPool-0 is shutting down.[END]
+30-Dec-2026 15:23:46.840 SEVERE [main] org.apache.catalina.startup.HostConfig.deployDescriptor Error deploying deployment descriptor [/app/tomcat10/instance/srm11/conf/Catalina/localhost/ROOT.xml]
+        java.lang.IllegalStateException: Error starting child
+                at org.apache.catalina.core.ContainerBase.addChildInternal(ContainerBase.java:619)
+                at org.apache.catalina.core.ContainerBase.addChild(ContainerBase.java:588)
+                at org.apache.catalina.core.StandardHost.addChild(StandardHost.java:685)
+                at org.apache.catalina.startup.HostConfig.deployDescriptor(HostConfig.java:667)
+                at org.apache.catalina.startup.HostConfig$DeployDescriptor.run(HostConfig.java:1967)
+                at java.base/java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:539)
+                at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:264)
+                at org.apache.tomcat.util.threads.InlineExecutorService.execute(InlineExecutorService.java:95)
+                at java.base/java.util.concurrent.AbstractExecutorService.submit(AbstractExecutorService.java:123)
+                at org.apache.catalina.startup.HostConfig.deployDescriptors(HostConfig.java:556)
+                at org.apache.catalina.startup.HostConfig.deployApps(HostConfig.java:447)
+                at org.apache.catalina.startup.HostConfig.start(HostConfig.java:1704)
+                at org.apache.catalina.startup.HostConfig.lifecycleEvent(HostConfig.java:324)
+                at org.apache.catalina.util.LifecycleBase.fireLifecycleEvent(LifecycleBase.java:115)
+                at org.apache.catalina.util.LifecycleBase.setStateInternal(LifecycleBase.java:395)
+                at org.apache.catalina.util.LifecycleBase.setState(LifecycleBase.java:342)
+                at org.apache.catalina.core.ContainerBase.startInternal(ContainerBase.java:792)
+                at org.apache.catalina.core.StandardHost.startInternal(StandardHost.java:810)
+                at org.apache.catalina.util.LifecycleBase.start(LifecycleBase.java:170)
+                at org.apache.catalina.core.ContainerBase$StartChild.call(ContainerBase.java:1243)
+                at org.apache.catalina.core.ContainerBase$StartChild.call(ContainerBase.java:1233)
+                at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:264)
+                at org.apache.tomcat.util.threads.InlineExecutorService.execute(InlineExecutorService.java:95)
+                at java.base/java.util.concurrent.AbstractExecutorService.submit(AbstractExecutorService.java:145)
+                at org.apache.catalina.core.ContainerBase.startInternal(ContainerBase.java:765)
+                at org.apache.catalina.core.StandardEngine.startInternal(StandardEngine.java:201)
+                at org.apache.catalina.util.LifecycleBase.start(LifecycleBase.java:170)
+                at org.apache.catalina.core.StandardService.startInternal(StandardService.java:433)
+                at org.apache.catalina.util.LifecycleBase.start(LifecycleBase.java:170)
+                at org.apache.catalina.core.StandardServer.startInternal(StandardServer.java:882)
+                at org.apache.catalina.util.LifecycleBase.start(LifecycleBase.java:170)
+                at org.apache.catalina.startup.Catalina.start(Catalina.java:923)
+                at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+                at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+                at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+				at java.base/java.lang.reflect.Method.invoke(Method.java:568)
+                at org.apache.catalina.startup.Bootstrap.start(Bootstrap.java:348)
+                at org.apache.catalina.startup.Bootstrap.main(Bootstrap.java:485)
+        Caused by: org.apache.catalina.LifecycleException: Failed to start component [StandardEngine[Catalina].StandardHost[localhost].StandardContext[]]
+                at org.apache.catalina.util.LifecycleBase.handleSubClassException(LifecycleBase.java:410)
+                at org.apache.catalina.util.LifecycleBase.start(LifecycleBase.java:185)
+                at org.apache.catalina.core.ContainerBase.addChildInternal(ContainerBase.java:616)
+                ... 37 more
+        Caused by: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'edocInitSettings' defined in class path resource [smartsuite/config/module/EdocConfiguration.class]: /app/JAVA/jdk-17.0.0.1/lib/libfontmanager.so: libfreetype.so.6: cannot open shared object file: No such file or directory
+                at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.initializeBean(AbstractAutowireCapableBeanFactory.java:1826)
+                at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.doCreateBean(AbstractAutowireCapableBeanFactory.java:607)
+                at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.createBean(AbstractAutowireCapableBeanFactory.java:529)
+                at org.springframework.beans.factory.support.AbstractBeanFactory.lambda$doGetBean$0(AbstractBeanFactory.java:339)
+                at org.springframework.beans.factory.support.DefaultSingletonBeanRegistry.getSingleton(DefaultSingletonBeanRegistry.java:373)
+                at org.springframework.beans.factory.support.AbstractBeanFactory.doGetBean(AbstractBeanFactory.java:337)
+                at org.springframework.beans.factory.support.AbstractBeanFactory.getBean(AbstractBeanFactory.java:202)
+                at org.springframework.beans.factory.support.DefaultListableBeanFactory.instantiateSingleton(DefaultListableBeanFactory.java:1228)
+                at org.springframework.beans.factory.support.DefaultListableBeanFactory.preInstantiateSingleton(DefaultListableBeanFactory.java:1194)
+                at org.springframework.beans.factory.support.DefaultListableBeanFactory.preInstantiateSingletons(DefaultListableBeanFactory.java:1130)
+                at org.springframework.context.support.AbstractApplicationContext.finishBeanFactoryInitialization(AbstractApplicationContext.java:990)
+                at org.springframework.context.support.AbstractApplicationContext.refresh(AbstractApplicationContext.java:627)
+                at smartsuite.WebInitializer.onStartup(WebInitializer.java:39)
+                at org.springframework.web.SpringServletContainerInitializer.onStartup(SpringServletContainerInitializer.java:171)
+                at org.apache.catalina.core.StandardContext.startInternal(StandardContext.java:4676)
+                at org.apache.catalina.util.LifecycleBase.start(LifecycleBase.java:170)
+                ... 38 more
+        Caused by: java.lang.UnsatisfiedLinkError: /app/JAVA/jdk-17.0.0.1/lib/libfontmanager.so: libfreetype.so.6: cannot open shared object file: No such file or directory
+                at java.base/jdk.internal.loader.NativeLibraries.load(Native Method)
+                at java.base/jdk.internal.loader.NativeLibraries$NativeLibraryImpl.open(NativeLibraries.java:384)
+                at java.base/jdk.internal.loader.NativeLibraries.loadLibrary(NativeLibraries.java:228)
+                at java.base/jdk.internal.loader.NativeLibraries.loadLibrary(NativeLibraries.java:170)
+                at java.base/jdk.internal.loader.NativeLibraries.findFromPaths(NativeLibraries.java:311)
+                at java.base/jdk.internal.loader.NativeLibraries.loadLibrary(NativeLibraries.java:281)
+                at java.base/java.lang.ClassLoader.loadLibrary(ClassLoader.java:2398)
+                at java.base/java.lang.Runtime.loadLibrary0(Runtime.java:818)
+                at java.base/java.lang.System.loadLibrary(System.java:2002)
+                at java.desktop/sun.font.FontManagerNativeLibrary$1.run(FontManagerNativeLibrary.java:58)
+                at java.base/java.security.AccessController.doPrivileged(AccessController.java:318)
+                at java.desktop/sun.font.FontManagerNativeLibrary.<clinit>(FontManagerNativeLibrary.java:33)
+                at java.desktop/sun.font.SunFontManager$1.run(SunFontManager.java:275)
+                at java.desktop/sun.font.SunFontManager$1.run(SunFontManager.java:273)
+                at java.base/java.security.AccessController.doPrivileged(AccessController.java:318)
+                at java.desktop/sun.font.SunFontManager.initStatic(SunFontManager.java:273)
+                at java.desktop/sun.font.SunFontManager.<clinit>(SunFontManager.java:268)
+                at java.base/java.lang.Class.forName0(Native Method)
+                at java.base/java.lang.Class.forName(Class.java:467)
+                at java.desktop/sun.font.FontManagerFactory$1.run(FontManagerFactory.java:83)
+                at java.base/java.security.AccessController.doPrivileged(AccessController.java:318)
+                at java.desktop/sun.font.FontManagerFactory.getInstance(FontManagerFactory.java:75)
+                at java.desktop/sun.java2d.SunGraphicsEnvironment.getFontManagerForSGE(SunGraphicsEnvironment.java:139)
+                at java.desktop/sun.java2d.SunGraphicsEnvironment.getAllFonts(SunGraphicsEnvironment.java:158)
+                at java.desktop/sun.java2d.HeadlessGraphicsEnvironment.getAllFonts(HeadlessGraphicsEnvironment.java:76)
+                at com.aspose.pdf.internal.l4k.l0v.lk(Unknown Source)
+                at com.aspose.pdf.internal.l4k.l0v.<init>(Unknown Source)
+                at com.aspose.pdf.internal.l4k.l0v.<init>(Unknown Source)
+                at com.aspose.pdf.internal.l4k.l0v$2.lI(Unknown Source)
+                at com.aspose.pdf.internal.l4k.l0v$2.lf(Unknown Source)
+                at com.aspose.pdf.internal.l13p.lI$1.lI(Unknown Source)
+				at com.aspose.pdf.internal.l13p.lt.lj(Unknown Source)
+                at com.aspose.pdf.internal.l13p.lI.lb(Unknown Source)
+                at com.aspose.pdf.internal.l4k.l0v.lj(Unknown Source)
+                at com.aspose.pdf.ADocument.lj(Unknown Source)
+                at com.aspose.pdf.ADocument.preSave(Unknown Source)
+                at com.aspose.pdf.ADocument.lf(Unknown Source)
+                at com.aspose.pdf.ADocument.saveInternal(Unknown Source)
+                at com.aspose.pdf.Document.saveInternal(Unknown Source)
+                at com.aspose.pdf.ADocument.l1v(Unknown Source)
+                at com.aspose.pdf.ADocument.isLicensed(Unknown Source)
+                at smartsuite.app.util.EdocInitSettings.applyAsposePdfLicense(EdocInitSettings.java:99)
+                at smartsuite.app.util.EdocInitSettings.afterPropertiesSet(EdocInitSettings.java:86)
+                at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.invokeInitMethods(AbstractAutowireCapableBeanFactory.java:1873)
+                at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.initializeBean(AbstractAutowireCapableBeanFactory.java:1822)
+                ... 53 more
+30-Dec-2026 15:23:46.844 INFO [main] org.apache.catalina.startup.HostConfig.deployDescriptor Deployment of deployment descriptor [/app/tomcat10/instance/srm11/conf/Catalina/localhost/ROOT.xml] has finished in [26,985] ms
+30-Dec-2026 15:23:46.844 INFO [main] org.apache.catalina.startup.HostConfig.deployDirectory Deploying web application directory [/app/tomcat10/instance/srm11/webapps/examples]
 
 
 
