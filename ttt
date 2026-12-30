@@ -1,212 +1,214 @@
-13:26:57.613 [main] INFO  s.log.core.SLF4JQueryLoggingListener [EID:] [SS-ID:] [USER-ID:] - Tenancy:SONE/null Datasource:default Time:0 [QET:NORMAL] Num:1 Batch:False/0 SqlId:null Query:{
-select ml1_0.MULTLANG_CCD,ml1_0.MULTLANG_KEY,ml1_0.MULTLANG_TYP,ml1_0.TEN_ID,ml1_0.MOD_DTTM,ml1_0.MODR_ID,ml1_0.MULTLANG_ABBR_USE_YN,ml1_0.MULTLANG_MOD_DTTM,ml1_0.MULTLANG_TRANSL_CONT,ml1_0.MULTLANG_TRANSL_CONT_ABBR,ml1_0.MULTLANG_TRANSL_FNL_CONT,ml1_0.REG_DTTM,ml1_0.REGR_ID,ml1_0.RMK,ml1_0.STS from MULTLANG ml1_0 where ml1_0.TEN_ID='SONE' and ml1_0.MULTLANG_CCD='ko_KR'
-}[END]
-13:26:57.616 [main] ERROR org.hibernate.engine.jdbc.spi.SqlExceptionHelper - ERROR: relation "multlang" does not exist
-  Position: 302
-13:26:57.635 [main] WARN  o.s.w.c.s.AnnotationConfigWebApplicationContext [EID:] [SS-ID:] [USER-ID:] - Exception encountered during context initialization - cancelling refresh attempt: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'messageSource' defined in class path resource [smartsuite5/config/MessagesourceConfiguration.class]: Failed to instantiate [org.springframework.context.MessageSource]: Factory method 'getMessageSource' threw exception with message: Error creating bean with name 'smartsuite.messagesource.spring.context.support.SimpleMessageSource': Unsatisfied dependency expressed through field 'managedMessageSource': Error creating bean with name 'managedMessageSource' defined in class path resource [smartsuite5/config/MessagesourceConfiguration.class]: JDBC exception executing SQL [select ml1_0.MULTLANG_CCD,ml1_0.MULTLANG_KEY,ml1_0.MULTLANG_TYP,ml1_0.TEN_ID,ml1_0.MOD_DTTM,ml1_0.MODR_ID,ml1_0.MULTLANG_ABBR_USE_YN,ml1_0.MULTLANG_MOD_DTTM,ml1_0.MULTLANG_TRANSL_CONT,ml1_0.MULTLANG_TRANSL_CONT_ABBR,ml1_0.MULTLANG_TRANSL_FNL_CONT,ml1_0.REG_DTTM,ml1_0.REGR_ID,ml1_0.RMK,ml1_0.STS from MULTLANG ml1_0 where ml1_0.TEN_ID=? and ml1_0.MULTLANG_CCD=?] [ERROR: relation "multlang" does not exist
-  Position: 302] [n/a]; SQL [n/a][END]
-13:26:57.636 [main] DEBUG      o.s.b.f.s.DisposableBeanAdapter [EID:] [SS-ID:] [USER-ID:] - Custom destroy method 'shutdown' on bean with name 'migrationSupport' completed[END]
-13:26:57.636 [main] INFO     o.s.s.quartz.SchedulerFactoryBean [EID:] [SS-ID:] [USER-ID:] - Shutting down Quartz Scheduler[END]
-13:26:57.636 [main] INFO       org.quartz.core.QuartzScheduler [EID:] [SS-ID:] [USER-ID:] - Scheduler defaultScheduler_$_A-A-EC2-SRM-WAS01P1798604813492 shutting down.[END]
-13:26:57.636 [main] INFO       org.quartz.core.QuartzScheduler [EID:] [SS-ID:] [USER-ID:] - Scheduler defaultScheduler_$_A-A-EC2-SRM-WAS01P1798604813492 paused.[END]
-13:26:57.636 [main] DEBUG    org.quartz.simpl.SimpleThreadPool [EID:] [SS-ID:] [USER-ID:] - Shutting down threadpool...[END]
-13:26:57.636 [main] DEBUG    org.quartz.simpl.SimpleThreadPool [EID:] [SS-ID:] [USER-ID:] - Shutdown of threadpool complete.[END]
-13:26:57.636 [main] DEBUG o.s.s.quartz.LocalDataSourceJobStore [EID:] [SS-ID:] [USER-ID:] - JobStore background threads shutdown.[END]
-13:26:57.636 [main] INFO       org.quartz.core.QuartzScheduler [EID:] [SS-ID:] [USER-ID:] - Scheduler defaultScheduler_$_A-A-EC2-SRM-WAS01P1798604813492 shutdown complete.[END]
-13:26:57.637 [main] INFO  o.s.o.j.LocalContainerEntityManagerFactoryBean [EID:] [SS-ID:] [USER-ID:] - Closing JPA EntityManagerFactory for persistence unit 'smartsuite'[END]
-13:26:57.638 [main] INFO     com.zaxxer.hikari.pool.HikariPool [EID:] [SS-ID:] [USER-ID:] - HikariCP pool HikariPool-0 is shutting down.[END]
-30-Dec-2026 13:26:57.652 SEVERE [main] org.apache.catalina.startup.HostConfig.deployDescriptor Error deploying deployment descriptor [/app/tomcat10/instance/srm11/conf/Catalina/localhost/ROOT.xml]
-        java.lang.IllegalStateException: Error starting child
-                at org.apache.catalina.core.ContainerBase.addChildInternal(ContainerBase.java:619)
-                at org.apache.catalina.core.ContainerBase.addChild(ContainerBase.java:588)
-                at org.apache.catalina.core.StandardHost.addChild(StandardHost.java:685)
-                at org.apache.catalina.startup.HostConfig.deployDescriptor(HostConfig.java:667)
-                at org.apache.catalina.startup.HostConfig$DeployDescriptor.run(HostConfig.java:1967)
-                at java.base/java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:539)
-                at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:264)
-                at org.apache.tomcat.util.threads.InlineExecutorService.execute(InlineExecutorService.java:95)
-                at java.base/java.util.concurrent.AbstractExecutorService.submit(AbstractExecutorService.java:123)
-                at org.apache.catalina.startup.HostConfig.deployDescriptors(HostConfig.java:556)
-                at org.apache.catalina.startup.HostConfig.deployApps(HostConfig.java:447)
-                at org.apache.catalina.startup.HostConfig.start(HostConfig.java:1704)
-                at org.apache.catalina.startup.HostConfig.lifecycleEvent(HostConfig.java:324)
-                at org.apache.catalina.util.LifecycleBase.fireLifecycleEvent(LifecycleBase.java:115)
-                at org.apache.catalina.util.LifecycleBase.setStateInternal(LifecycleBase.java:395)
-                at org.apache.catalina.util.LifecycleBase.setState(LifecycleBase.java:342)
-                at org.apache.catalina.core.ContainerBase.startInternal(ContainerBase.java:792)
-                at org.apache.catalina.core.StandardHost.startInternal(StandardHost.java:810)
-                at org.apache.catalina.util.LifecycleBase.start(LifecycleBase.java:170)
-                at org.apache.catalina.core.ContainerBase$StartChild.call(ContainerBase.java:1243)
-                at org.apache.catalina.core.ContainerBase$StartChild.call(ContainerBase.java:1233)
-                at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:264)
-                at org.apache.tomcat.util.threads.InlineExecutorService.execute(InlineExecutorService.java:95)
-                at java.base/java.util.concurrent.AbstractExecutorService.submit(AbstractExecutorService.java:145)
-                at org.apache.catalina.core.ContainerBase.startInternal(ContainerBase.java:765)
-                at org.apache.catalina.core.StandardEngine.startInternal(StandardEngine.java:201)
-                at org.apache.catalina.util.LifecycleBase.start(LifecycleBase.java:170)
-                at org.apache.catalina.core.StandardService.startInternal(StandardService.java:433)
-                at org.apache.catalina.util.LifecycleBase.start(LifecycleBase.java:170)
-                at org.apache.catalina.core.StandardServer.startInternal(StandardServer.java:882)
-                at org.apache.catalina.util.LifecycleBase.start(LifecycleBase.java:170)
-                at org.apache.catalina.startup.Catalina.start(Catalina.java:923)
-                at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
-                at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
-                at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
-                at java.base/java.lang.reflect.Method.invoke(Method.java:568)
-                at org.apache.catalina.startup.Bootstrap.start(Bootstrap.java:348)
-                at org.apache.catalina.startup.Bootstrap.main(Bootstrap.java:485)
-        Caused by: org.apache.catalina.LifecycleException: Failed to start component [StandardEngine[Catalina].StandardHost[localhost].StandardContext[]]
-                at org.apache.catalina.util.LifecycleBase.handleSubClassException(LifecycleBase.java:410)
-                at org.apache.catalina.util.LifecycleBase.start(LifecycleBase.java:185)
-                at org.apache.catalina.core.ContainerBase.addChildInternal(ContainerBase.java:616)
-                ... 37 more
-        Caused by: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'messageSource' defined in class path resource [smartsuite5/config/MessagesourceConfiguration.class]: Failed to instantiate [org.springframework.context.MessageSource]: Factory method 'getMessageSource' threw exception with message: Error creating bean with name 'smartsuite.messagesource.spring.context.support.SimpleMessageSource': Unsatisfied dependency expressed through field 'managedMessageSource': Error creating bean with name 'managedMessageSource' defined in class path resource [smartsuite5/config/MessagesourceConfiguration.class]: JDBC exception executing SQL [select ml1_0.MULTLANG_CCD,ml1_0.MULTLANG_KEY,ml1_0.MULTLANG_TYP,ml1_0.TEN_ID,ml1_0.MOD_DTTM,ml1_0.MODR_ID,ml1_0.MULTLANG_ABBR_USE_YN,ml1_0.MULTLANG_MOD_DTTM,ml1_0.MULTLANG_TRANSL_CONT,ml1_0.MULTLANG_TRANSL_CONT_ABBR,ml1_0.MULTLANG_TRANSL_FNL_CONT,ml1_0.REG_DTTM,ml1_0.REGR_ID,ml1_0.RMK,ml1_0.STS from MULTLANG ml1_0 where ml1_0.TEN_ID=? and ml1_0.MULTLANG_CCD=?] [ERROR: relation "multlang" does not exist
-  Position: 302] [n/a]; SQL [n/a]
-                at org.springframework.beans.factory.support.ConstructorResolver.instantiate(ConstructorResolver.java:657)
-                at org.springframework.beans.factory.support.ConstructorResolver.instantiateUsingFactoryMethod(ConstructorResolver.java:489)
-                at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.instantiateUsingFactoryMethod(AbstractAutowireCapableBeanFactory.java:1375)
-                at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.createBeanInstance(AbstractAutowireCapableBeanFactory.java:1205)
-                at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.doCreateBean(AbstractAutowireCapableBeanFactory.java:569)
-                at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.createBean(AbstractAutowireCapableBeanFactory.java:529)
-                at org.springframework.beans.factory.support.AbstractBeanFactory.lambda$doGetBean$0(AbstractBeanFactory.java:339)
-                at org.springframework.beans.factory.support.DefaultSingletonBeanRegistry.getSingleton(DefaultSingletonBeanRegistry.java:373)
-                at org.springframework.beans.factory.support.AbstractBeanFactory.doGetBean(AbstractBeanFactory.java:337)
-                at org.springframework.beans.factory.support.AbstractBeanFactory.getBean(AbstractBeanFactory.java:207)
-                at org.springframework.context.support.AbstractApplicationContext.initMessageSource(AbstractApplicationContext.java:819)
-                at org.springframework.context.support.AbstractApplicationContext.refresh(AbstractApplicationContext.java:615)
-                at smartsuite.WebInitializer.onStartup(WebInitializer.java:39)
-                at org.springframework.web.SpringServletContainerInitializer.onStartup(SpringServletContainerInitializer.java:171)
-                at org.apache.catalina.core.StandardContext.startInternal(StandardContext.java:4676)
-                at org.apache.catalina.util.LifecycleBase.start(LifecycleBase.java:170)
-                ... 38 more
-        Caused by: org.springframework.beans.BeanInstantiationException: Failed to instantiate [org.springframework.context.MessageSource]: Factory method 'getMessageSource' threw exception with message: Error creating bean with name 'smartsuite.messagesource.spring.context.support.SimpleMessageSource': Unsatisfied dependency expressed through field 'managedMessageSource': Error creating bean with name 'managedMessageSource' defined in class path resource [smartsuite5/config/MessagesourceConfiguration.class]: JDBC exception executing SQL [select ml1_0.MULTLANG_CCD,ml1_0.MULTLANG_KEY,ml1_0.MULTLANG_TYP,ml1_0.TEN_ID,ml1_0.MOD_DTTM,ml1_0.MODR_ID,ml1_0.MULTLANG_ABBR_USE_YN,ml1_0.MULTLANG_MOD_DTTM,ml1_0.MULTLANG_TRANSL_CONT,ml1_0.MULTLANG_TRANSL_CONT_ABBR,ml1_0.MULTLANG_TRANSL_FNL_CONT,ml1_0.REG_DTTM,ml1_0.REGR_ID,ml1_0.RMK,ml1_0.STS from MULTLANG ml1_0 where ml1_0.TEN_ID=? and ml1_0.MULTLANG_CCD=?] [ERROR: relation "multlang" does not exist
-  Position: 302] [n/a]; SQL [n/a]
-                at org.springframework.beans.factory.support.SimpleInstantiationStrategy.lambda$instantiate$0(SimpleInstantiationStrategy.java:200)
-                at org.springframework.beans.factory.support.SimpleInstantiationStrategy.instantiateWithFactoryMethod(SimpleInstantiationStrategy.java:89)
-                at org.springframework.beans.factory.support.SimpleInstantiationStrategy.instantiate(SimpleInstantiationStrategy.java:169)
-                at org.springframework.beans.factory.support.ConstructorResolver.instantiate(ConstructorResolver.java:653)
-                ... 53 more
-        Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'smartsuite.messagesource.spring.context.support.SimpleMessageSource': Unsatisfied dependency expressed through field 'managedMessageSource': Error creating bean with name 'managedMessageSource' defined in class path resource [smartsuite5/config/MessagesourceConfiguration.class]: JDBC exception executing SQL [select ml1_0.MULTLANG_CCD,ml1_0.MULTLANG_KEY,ml1_0.MULTLANG_TYP,ml1_0.TEN_ID,ml1_0.MOD_DTTM,ml1_0.MODR_ID,ml1_0.MULTLANG_ABBR_USE_YN,ml1_0.MULTLANG_MOD_DTTM,ml1_0.MULTLANG_TRANSL_CONT,ml1_0.MULTLANG_TRANSL_CONT_ABBR,ml1_0.MULTLANG_TRANSL_FNL_CONT,ml1_0.REG_DTTM,ml1_0.REGR_ID,ml1_0.RMK,ml1_0.STS from MULTLANG ml1_0 where ml1_0.TEN_ID=? and ml1_0.MULTLANG_CCD=?] [ERROR: relation "multlang" does not exist
-  Position: 302] [n/a]; SQL [n/a]
-                at org.springframework.beans.factory.annotation.AutowiredAnnotationBeanPostProcessor$AutowiredFieldElement.resolveFieldValue(AutowiredAnnotationBeanPostProcessor.java:787)
-                at org.springframework.beans.factory.annotation.AutowiredAnnotationBeanPostProcessor$AutowiredFieldElement.inject(AutowiredAnnotationBeanPostProcessor.java:767)
-                at org.springframework.beans.factory.annotation.InjectionMetadata.inject(InjectionMetadata.java:146)
-                at org.springframework.beans.factory.annotation.AutowiredAnnotationBeanPostProcessor.postProcessProperties(AutowiredAnnotationBeanPostProcessor.java:509)
-                at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.populateBean(AbstractAutowireCapableBeanFactory.java:1459)
-                at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.autowireBean(AbstractAutowireCapableBeanFactory.java:339)
-                at smartsuite5.spring.beans.scheme.AutowiredBeanStrategy.autowireBean(AutowiredBeanStrategy.java:35)
-                at smartsuite5.spring.beans.scheme.messagesource.DefaultMessagesourceBeanScheme.getMessageSource(DefaultMessagesourceBeanScheme.java:58)
-                at smartsuite5.config.MessagesourceConfiguration.getMessageSource(MessagesourceConfiguration.java:74)
-                at smartsuite5.config.MessagesourceConfiguration$$SpringCGLIB$$0.CGLIB$getMessageSource$2(<generated>)
-                at smartsuite5.config.MessagesourceConfiguration$$SpringCGLIB$$FastClass$$1.invoke(<generated>)
-                at org.springframework.cglib.proxy.MethodProxy.invokeSuper(MethodProxy.java:258)
-                at org.springframework.context.annotation.ConfigurationClassEnhancer$BeanMethodInterceptor.intercept(ConfigurationClassEnhancer.java:400)
-                at smartsuite5.config.MessagesourceConfiguration$$SpringCGLIB$$0.getMessageSource(<generated>)
-                at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
-                at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
-                at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
-                at java.base/java.lang.reflect.Method.invoke(Method.java:568)
-                at org.springframework.beans.factory.support.SimpleInstantiationStrategy.lambda$instantiate$0(SimpleInstantiationStrategy.java:172)
-                ... 56 more
-        Caused by: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'managedMessageSource' defined in class path resource [smartsuite5/config/MessagesourceConfiguration.class]: JDBC exception executing SQL [select ml1_0.MULTLANG_CCD,ml1_0.MULTLANG_KEY,ml1_0.MULTLANG_TYP,ml1_0.TEN_ID,ml1_0.MOD_DTTM,ml1_0.MODR_ID,ml1_0.MULTLANG_ABBR_USE_YN,ml1_0.MULTLANG_MOD_DTTM,ml1_0.MULTLANG_TRANSL_CONT,ml1_0.MULTLANG_TRANSL_CONT_ABBR,ml1_0.MULTLANG_TRANSL_FNL_CONT,ml1_0.REG_DTTM,ml1_0.REGR_ID,ml1_0.RMK,ml1_0.STS from MULTLANG ml1_0 where ml1_0.TEN_ID=? and ml1_0.MULTLANG_CCD=?] [ERROR: relation "multlang" does not exist
-  Position: 302] [n/a]; SQL [n/a]
-                at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.initializeBean(AbstractAutowireCapableBeanFactory.java:1826)
-                at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.doCreateBean(AbstractAutowireCapableBeanFactory.java:607)
-                at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.createBean(AbstractAutowireCapableBeanFactory.java:529)
-                at org.springframework.beans.factory.support.AbstractBeanFactory.lambda$doGetBean$0(AbstractBeanFactory.java:339)
-                at org.springframework.beans.factory.support.DefaultSingletonBeanRegistry.getSingleton(DefaultSingletonBeanRegistry.java:373)
-                at org.springframework.beans.factory.support.AbstractBeanFactory.doGetBean(AbstractBeanFactory.java:337)
-                at org.springframework.beans.factory.support.AbstractBeanFactory.getBean(AbstractBeanFactory.java:202)
-                at org.springframework.beans.factory.support.DefaultListableBeanFactory.doResolveDependency(DefaultListableBeanFactory.java:1708)
-                at org.springframework.beans.factory.support.DefaultListableBeanFactory.resolveDependency(DefaultListableBeanFactory.java:1653)
-                at org.springframework.beans.factory.annotation.AutowiredAnnotationBeanPostProcessor$AutowiredFieldElement.resolveFieldValue(AutowiredAnnotationBeanPostProcessor.java:784)
-                ... 74 more
-        Caused by: org.springframework.dao.InvalidDataAccessResourceUsageException: JDBC exception executing SQL [select ml1_0.MULTLANG_CCD,ml1_0.MULTLANG_KEY,ml1_0.MULTLANG_TYP,ml1_0.TEN_ID,ml1_0.MOD_DTTM,ml1_0.MODR_ID,ml1_0.MULTLANG_ABBR_USE_YN,ml1_0.MULTLANG_MOD_DTTM,ml1_0.MULTLANG_TRANSL_CONT,ml1_0.MULTLANG_TRANSL_CONT_ABBR,ml1_0.MULTLANG_TRANSL_FNL_CONT,ml1_0.REG_DTTM,ml1_0.REGR_ID,ml1_0.RMK,ml1_0.STS from MULTLANG ml1_0 where ml1_0.TEN_ID=? and ml1_0.MULTLANG_CCD=?] [ERROR: relation "multlang" does not exist
-  Position: 302] [n/a]; SQL [n/a]
-                at org.springframework.orm.jpa.vendor.HibernateJpaDialect.convertHibernateAccessException(HibernateJpaDialect.java:281)
-                at org.springframework.orm.jpa.vendor.HibernateJpaDialect.convertHibernateAccessException(HibernateJpaDialect.java:256)
-                at org.springframework.orm.jpa.vendor.HibernateJpaDialect.translateExceptionIfPossible(HibernateJpaDialect.java:241)
-                at org.springframework.orm.jpa.AbstractEntityManagerFactoryBean.translateExceptionIfPossible(AbstractEntityManagerFactoryBean.java:560)
-                at org.springframework.dao.support.ChainedPersistenceExceptionTranslator.translateExceptionIfPossible(ChainedPersistenceExceptionTranslator.java:61)
-                at org.springframework.dao.support.DataAccessUtils.translateIfNecessary(DataAccessUtils.java:343)
-                at org.springframework.dao.support.PersistenceExceptionTranslationInterceptor.invoke(PersistenceExceptionTranslationInterceptor.java:160)
-                at org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:184)
-                at org.springframework.data.jpa.repository.support.CrudMethodMetadataPostProcessor$CrudMethodMetadataPopulatingMethodInterceptor.invoke(CrudMethodMetadataPostProcessor.java:136)
-                at org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:184)
-                at org.springframework.aop.framework.JdkDynamicAopProxy.invoke(JdkDynamicAopProxy.java:223)
-                at jdk.proxy3/jdk.proxy3.$Proxy146.findAllByTenIdAndMultlangCcd(Unknown Source)
-                at smartsuite5.messagesource.persist.jpa.core.MessageJpaPersist.getByMultlangCcd(MessageJpaPersist.java:86)
-                at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
-                at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
-                at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
-                at java.base/java.lang.reflect.Method.invoke(Method.java:568)
-                at org.springframework.aop.support.AopUtils.invokeJoinpointUsingReflection(AopUtils.java:360)
-                at org.springframework.aop.framework.ReflectiveMethodInvocation.invokeJoinpoint(ReflectiveMethodInvocation.java:196)
-                at org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:163)
-                at org.springframework.transaction.interceptor.TransactionAspectSupport.invokeWithinTransaction(TransactionAspectSupport.java:380)
-                at org.springframework.transaction.interceptor.TransactionInterceptor.invoke(TransactionInterceptor.java:119)
-                at org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:184)
-                at org.springframework.aop.framework.JdkDynamicAopProxy.invoke(JdkDynamicAopProxy.java:223)
-                at jdk.proxy3/jdk.proxy3.$Proxy148.getByMultlangCcd(Unknown Source)
-                at smartsuite.messagesource.core.context.support.TenantBasedManagedMessageSource.afterConstruct(TenantBasedManagedMessageSource.java:115)
-                at smartsuite.messagesource.core.context.support.TenantBasedManagedMessageSource.afterPropertiesSet(TenantBasedManagedMessageSource.java:522)
-                at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.invokeInitMethods(AbstractAutowireCapableBeanFactory.java:1873)
-                at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.initializeBean(AbstractAutowireCapableBeanFactory.java:1822)
-                ... 83 more
-        Caused by: org.hibernate.exception.SQLGrammarException: JDBC exception executing SQL [select ml1_0.MULTLANG_CCD,ml1_0.MULTLANG_KEY,ml1_0.MULTLANG_TYP,ml1_0.TEN_ID,ml1_0.MOD_DTTM,ml1_0.MODR_ID,ml1_0.MULTLANG_ABBR_USE_YN,ml1_0.MULTLANG_MOD_DTTM,ml1_0.MULTLANG_TRANSL_CONT,ml1_0.MULTLANG_TRANSL_CONT_ABBR,ml1_0.MULTLANG_TRANSL_FNL_CONT,ml1_0.REG_DTTM,ml1_0.REGR_ID,ml1_0.RMK,ml1_0.STS from MULTLANG ml1_0 where ml1_0.TEN_ID=? and ml1_0.MULTLANG_CCD=?] [ERROR: relation "multlang" does not exist
-  Position: 302] [n/a]
-                at org.hibernate.exception.internal.SQLStateConversionDelegate.convert(SQLStateConversionDelegate.java:91)
-                at org.hibernate.exception.internal.StandardSQLExceptionConverter.convert(StandardSQLExceptionConverter.java:58)
-                at org.hibernate.engine.jdbc.spi.SqlExceptionHelper.convert(SqlExceptionHelper.java:108)
-                at org.hibernate.engine.jdbc.spi.SqlExceptionHelper.convert(SqlExceptionHelper.java:94)
-                at org.hibernate.sql.results.jdbc.internal.DeferredResultSetAccess.executeQuery(DeferredResultSetAccess.java:268)
-                at org.hibernate.sql.results.jdbc.internal.DeferredResultSetAccess.getResultSet(DeferredResultSetAccess.java:171)
-                at org.hibernate.sql.results.jdbc.internal.JdbcValuesResultSetImpl.<init>(JdbcValuesResultSetImpl.java:74)
-                at org.hibernate.sql.exec.internal.JdbcSelectExecutorStandardImpl.resolveJdbcValuesSource(JdbcSelectExecutorStandardImpl.java:355)
-                at org.hibernate.sql.exec.internal.JdbcSelectExecutorStandardImpl.doExecuteQuery(JdbcSelectExecutorStandardImpl.java:137)
-                at org.hibernate.sql.exec.internal.JdbcSelectExecutorStandardImpl.executeQuery(JdbcSelectExecutorStandardImpl.java:102)
-                at org.hibernate.sql.exec.spi.JdbcSelectExecutor.executeQuery(JdbcSelectExecutor.java:91)
-                at org.hibernate.sql.exec.spi.JdbcSelectExecutor.list(JdbcSelectExecutor.java:165)
-                at org.hibernate.query.sqm.internal.ConcreteSqmSelectQueryPlan.lambda$new$1(ConcreteSqmSelectQueryPlan.java:152)
-                at org.hibernate.query.sqm.internal.ConcreteSqmSelectQueryPlan.withCacheableSqmInterpretation(ConcreteSqmSelectQueryPlan.java:442)
-                at org.hibernate.query.sqm.internal.ConcreteSqmSelectQueryPlan.performList(ConcreteSqmSelectQueryPlan.java:362)
-                at org.hibernate.query.sqm.internal.QuerySqmImpl.doList(QuerySqmImpl.java:380)
-                at org.hibernate.query.spi.AbstractSelectionQuery.list(AbstractSelectionQuery.java:143)
-                at org.hibernate.query.Query.getResultList(Query.java:120)
-                at org.springframework.data.jpa.repository.query.JpaQueryExecution$CollectionExecution.doExecute(JpaQueryExecution.java:130)
-                at org.springframework.data.jpa.repository.query.JpaQueryExecution.execute(JpaQueryExecution.java:93)
-                at org.springframework.data.jpa.repository.query.AbstractJpaQuery.doExecute(AbstractJpaQuery.java:160)
-                at org.springframework.data.jpa.repository.query.AbstractJpaQuery.execute(AbstractJpaQuery.java:148)
-                at org.springframework.data.repository.core.support.RepositoryMethodInvoker.doInvoke(RepositoryMethodInvoker.java:170)
-                at org.springframework.data.repository.core.support.RepositoryMethodInvoker.invoke(RepositoryMethodInvoker.java:158)
-                at org.springframework.data.repository.core.support.QueryExecutorMethodInterceptor.doInvoke(QueryExecutorMethodInterceptor.java:170)
-                at org.springframework.data.repository.core.support.QueryExecutorMethodInterceptor.invoke(QueryExecutorMethodInterceptor.java:149)
-                at org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:184)
-                at org.springframework.data.projection.DefaultMethodInvokingMethodInterceptor.invoke(DefaultMethodInvokingMethodInterceptor.java:69)
-                at org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:184)
-                at org.springframework.transaction.interceptor.TransactionAspectSupport.invokeWithinTransaction(TransactionAspectSupport.java:380)
-                at org.springframework.transaction.interceptor.TransactionInterceptor.invoke(TransactionInterceptor.java:119)
-                at org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:184)
-                at org.springframework.dao.support.PersistenceExceptionTranslationInterceptor.invoke(PersistenceExceptionTranslationInterceptor.java:138)
-                ... 105 more
-        Caused by: org.postgresql.util.PSQLException: ERROR: relation "multlang" does not exist
-  Position: 302
-                at org.postgresql.core.v3.QueryExecutorImpl.receiveErrorResponse(QueryExecutorImpl.java:2725)
-                at org.postgresql.core.v3.QueryExecutorImpl.processResults(QueryExecutorImpl.java:2412)
-                at org.postgresql.core.v3.QueryExecutorImpl.execute(QueryExecutorImpl.java:371)
-                at org.postgresql.jdbc.PgStatement.executeInternal(PgStatement.java:502)
-                at org.postgresql.jdbc.PgStatement.execute(PgStatement.java:419)
-                at org.postgresql.jdbc.PgPreparedStatement.executeWithFlags(PgPreparedStatement.java:194)
-                at org.postgresql.jdbc.PgPreparedStatement.executeQuery(PgPreparedStatement.java:137)
-                at com.zaxxer.hikari.proxy.PreparedStatementProxy.executeQuery(PreparedStatementProxy.java:52)
-                at com.zaxxer.hikari.proxy.HikariPreparedStatementProxy.executeQuery(HikariPreparedStatementProxy.java)
-                at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
-                at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
-                at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
-                at java.base/java.lang.reflect.Method.invoke(Method.java:568)
-                at net.ttddyy.dsproxy.proxy.PreparedStatementProxyLogic.invoke(PreparedStatementProxyLogic.java:171)
-                at net.ttddyy.dsproxy.proxy.jdk.PreparedStatementInvocationHandler.invoke(PreparedStatementInvocationHandler.java:32)
-                at jdk.proxy3/jdk.proxy3.$Proxy149.executeQuery(Unknown Source)
-                at org.hibernate.sql.results.jdbc.internal.DeferredResultSetAccess.executeQuery(DeferredResultSetAccess.java:250)
-                ... 133 more
-30-Dec-2026 13:26:57.671 INFO [main] org.apache.catalina.startup.HostConfig.deployDescriptor Deployment of deployment descriptor [/app/tomcat10/instance/srm11/conf/Catalina/localhost/ROOT.xml] has finished in [21,306] ms
+package smartsuite.app.util;
+
+import com.aspose.pdf.FontRepository;
+import com.aspose.words.FolderFontSource;
+import com.aspose.words.FontSettings;
+import com.aspose.words.FontSourceBase;
+import com.aspose.words.PhysicalFontInfo;
+import com.google.common.collect.Lists;
+import org.apache.commons.io.FileUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+
+import org.springframework.beans.factory.InitializingBean;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
+
+import java.awt.*;
+import java.io.*;
+import java.nio.file.*;
+import java.util.*;
+import java.util.List;
+
+/***
+ * 전자계약  초기세팅관련 클래스
+ */
+public class EdocInitSettings implements InitializingBean {
+
+	private final static Logger LOG = LoggerFactory.getLogger(EdocInitSettings.class);
+
+	@Value("#{edoc['font.path']}")
+	private String fontList;
+
+	@Value("#{smartsuiteProperties['smartsuite.upload.path']}")
+	String filePath;
+
+	@Override
+	public void afterPropertiesSet() throws Exception {
+		List<String> fontPathList = Lists.newArrayList();
+		List<String> baseFontPathList = Arrays.asList(fontList.split(","));
+
+		LOG.info("filePath : " + filePath);
+
+		Path path = Paths.get(filePath);
+		Path fontPath = path.resolve("font");
+		String finalPath = fontPath.toString();
+
+		LOG.info("finalPath : " + finalPath);
+
+		File directory = new File(finalPath);
+		if(directory.exists()) {
+			FileUtils.deleteDirectory(directory);
+			LOG.info("Completed Font Directory deletion.");
+		}
+
+		// 1. create font directory
+		Path fontDirectory = Paths.get(finalPath);
+		Files.createDirectory(fontDirectory);
+		LOG.info("Completed Font Directory creation.");
+
+		for(String baseFontPath : baseFontPathList) {
+			// 2. search for resources in fontPath
+			PathMatchingResourcePatternResolver resolver = new PathMatchingResourcePatternResolver();
+			Resource[] resources = resolver.getResources(baseFontPath + "**/*");
+
+			if(resources != null && resources.length > 0) {
+				for(Resource resource : resources) {
+					if(!resource.isReadable()) {
+						continue;
+					}
+
+					// 3. get font's absolute path
+					Path dest = fontDirectory.resolve(resource.getFilename());
+
+					// 4. copy font(if exist font replace)
+					try(InputStream in = resource.getInputStream()) {
+						Files.copy(in, dest, StandardCopyOption.REPLACE_EXISTING);
+					}
+				}
+
+				String fianlFontPath = fontDirectory.toAbsolutePath().toString();
+				fontPathList.add(fianlFontPath);
+			}
+		}
+
+		applyAsposePdfLicense();    // Aspose.PDF 라이센스 적용
+		applyAsposeWordLicense();   // Aspose.WORD 라이센스 적용
+		loadFont(fontPathList);     // 폰트폴더 적용
+		//applyKicaLicense();	    // 한국정보인증 툴킷인 경우 라이센스 적용
+    }
+
+	/**
+	 * Aspose.PDF 라이센스 적용
+	 */
+	private void applyAsposePdfLicense(){
+		final String LICENSE = "<License><Data><LicensedTo>EMRO INC.</LicensedTo><EmailTo>phatchul@emro.co.kr</EmailTo><LicenseType>Developer OEM</LicenseType><LicenseNote>Limited to 1 developer, unlimited physical locations</LicenseNote><OrderID>190211022642</OrderID><UserID>135009502</UserID><OEM>This is a redistributable license</OEM><Products><Product>Aspose.Pdf for Java</Product></Products><EditionType>Enterprise</EditionType><SerialNumber>b1a5e9c5-13e1-4958-add3-176e9e5809a1</SerialNumber><SubscriptionExpiry>20200211</SubscriptionExpiry><LicenseVersion>3.0</LicenseVersion><LicenseInstructions>https://purchase.aspose.com/policies/use-license</LicenseInstructions></Data><Signature>A3CTAMFNKAXlnhYsiIMhp68Lmmn2wPH311b0Tf8TAZbgBrSgHltZOwSUsW1T8yKV4zLldor9/I4i4fWDW/D6BP39TshIwsx3Wqv3o8CLz0NSv86DoPCaMz2rEGVllBl8N9XMasovFt5+Kl0B/n0gy30OXoHv6iIEsOcxGjIdxj0=</Signature></License>";
+		
+		try{
+			if(!com.aspose.pdf.Document.isLicensed()){
+				InputStream is = new ByteArrayInputStream(LICENSE.getBytes());
+				com.aspose.pdf.License license = new com.aspose.pdf.License();
+				license.setLicense(is);
+				LOG.info("####################################");
+				LOG.info("## Aspose.PDF's license is applied## ");
+				LOG.info("####################################");
+			}
+		}catch(Exception e){
+			LOG.error("#######################################");
+			LOG.error("###Aspose.PDF license's Exception.###");
+			LOG.error("#########" + e.getMessage() + "#########");
+			LOG.error("#######################################");
+		}
+	}
+	
+	/**
+	 * Aspose.WORD 라이센스 적용
+	 */ 
+	private void applyAsposeWordLicense(){
+		//final String LICENSE = "<License><Data><LicensedTo>EMRO INC.</LicensedTo><EmailTo>ksh901016@emro.co.kr</EmailTo><LicenseType>Developer OEM</LicenseType><LicenseNote>Limited to 1 developer, unlimited physical locations</LicenseNote><OrderID>190409024120</OrderID><UserID>135014053</UserID><OEM>This is a redistributable license</OEM><Products><Product>Aspose.Words for Java</Product></Products><EditionType>Enterprise</EditionType><SerialNumber>7cb86116-e542-48fd-8be6-66ba452f1df7</SerialNumber><SubscriptionExpiry>20200409</SubscriptionExpiry><LicenseVersion>3.0</LicenseVersion><LicenseInstructions>https://purchase.aspose.com/policies/use-license</LicenseInstructions></Data><Signature>OcGC8JLrkXQ8F2pIuzKDjOXR/t2xYmBuyl95it2NPGcg63XWe8qCZKk7t+iVXajvXiPDAypUYy3O7Tq4zXLA6RvARDyXbLttBbfrFVdQHtbTXfiQPUa6GUk+AAGImQer5ZS1ph4//w66jYDcNvvFSMeKtvff49KGTmmRKCvdpgE=</Signature></License>";
+		final String LICENSE = "<License><Data><LicensedTo>daesunglee </LicensedTo><EmailTo>daesung86.lee@emro.co.kr</EmailTo><LicenseType>Developer OEM</LicenseType><LicenseNote>1 Developer And Unlimited Deployment Locations</LicenseNote><OrderID>220811034758</OrderID><UserID>933973</UserID><OEM>This is a redistributable license</OEM><Products><Product>Aspose.Words for Java</Product></Products><EditionType>Professional</EditionType><SerialNumber>c5004439-efd6-430a-b11b-921b4e420af3</SerialNumber><SubscriptionExpiry>20230811</SubscriptionExpiry><LicenseVersion>3.0</LicenseVersion><LicenseInstructions>https://purchase.aspose.com/policies/use-license</LicenseInstructions></Data><Signature>ba9YWLms0A0tSgaNoZcfYzrfpu3w9k/DrSnveJdzr8XC2DHot6E1tyIbQuivH4J+aSFt0N61qRriHd020ZgRYKC54glGmeiWEJnnmZwI0vj/OLtyaUDeH6Mo0hrHJc4TXxxb06HgR3EFyjga23aSJayzgSVe+48ImjODP3BWhIjzlCkkGF9ndM5omn0fdK7H2jr3zui3geAmc9saIqmWkA/pCWBCFwbCTfuouE3d0oqfLvSYk9y/FbNy9xqMDZhRq/zNdw8YiIdmxmdq0l5K86qMVBT8xQVa35los0FsKHEALvr2V6uq2ScRx6wMV+AqQP0hKNTSHGMr1fxl32pIzA==</Signature></License>";
+		try{
+			com.aspose.words.License license = new com.aspose.words.License();
+			InputStream is = new ByteArrayInputStream(LICENSE.getBytes());
+			license.setLicense(is);
+			LOG.info("####################################");
+			LOG.info("## Aspose.WORD's license is applied## ");
+			LOG.info("####################################");
+		}catch(Exception e){
+			LOG.error("#######################################");
+			LOG.error("###Aspose.WORD's license's Exception.###");
+			LOG.error("#########" + e.getMessage() + "#########");
+			LOG.error("#######################################");
+		}
+	}
+
+	/**
+	 * 특정폴더에 있는 Font를 load
+	 */
+	private void loadFont(List<String> fontPathList){
+		for(String fontPath : fontPathList){
+			if(!new File(fontPath).exists()){ //NOSONAR : 시스템설정을 따름
+				LOG.info("##################################");
+				LOG.info("########font path is wrong.#######");
+				LOG.info("###font setting does not apply.###");
+				LOG.info("###path : {}###", fontPath);
+				LOG.info("##################################");
+				continue;
+			}
+			
+			// Aspose.PDF
+			FontRepository.setThreadStaticConfigEnabled(false); // global한 FontRepository 설정
+			FontRepository.addLocalFontPath(fontPath);
+			
+			// Aspose.WORD
+			ArrayList<FolderFontSource> fontSources = new ArrayList(Arrays.asList(FontSettings.getDefaultInstance().getFontsSources()));
+			FolderFontSource folderFontSource = new FolderFontSource(fontPath, true);
+			fontSources.add(folderFontSource);
+			FontSourceBase[] updatedFontSources = fontSources.toArray(new FontSourceBase[fontSources.size()]);
+			FontSettings.getDefaultInstance().setFontsSources(updatedFontSources);
+
+			FontSettings.getDefaultInstance().setFontsFolder(null, false);
+			FontSettings.getDefaultInstance().setFontsFolder(fontPath, true);
+			FontSettings.getDefaultInstance().getSubstitutionSettings().getDefaultFontSubstitution().setDefaultFontName("PretendardVariable");
+			FontSettings.getDefaultInstance().getSubstitutionSettings().getFontInfoSubstitution().setEnabled(true);
+			
+			LOG.info("##################################");
+			LOG.info("###font setting complete.###");
+			LOG.info("###path : {}###", fontPath);
+			LOG.info("##################################");
+		}
+	}
+	
+	/**
+	 * 적용된 폰트리스트 출력 (필요시 사용)
+	 */
+	public static void printFontList(){
+		// Aspose.WORD
+		FontSourceBase[] sources = FontSettings.getDefaultInstance().getFontsSources();
+		for(FontSourceBase base : sources){
+			List<PhysicalFontInfo> fontList = base.getAvailableFonts();
+			Iterator<PhysicalFontInfo> iter = fontList.iterator();
+			while(iter.hasNext()){
+				PhysicalFontInfo font = iter.next();
+				LOG.info("fontFamilyName : {}", font.getFontFamilyName());
+				LOG.info("fullFontName : {}", font.getFullFontName());
+				LOG.info("Aspose.Word Font : {}", font.getFilePath());
+			}
+		}
+		
+		// Aspose.PDF
+		GraphicsEnvironment e = GraphicsEnvironment.getLocalGraphicsEnvironment();
+		Font[] fonts = e.getAllFonts();
+		for(Font font : fonts){
+			try{
+				FontRepository.findFont(font.getName(), true);
+				LOG.info("I can find the {}", font.getName());
+			}catch(Exception e1){
+				LOG.error("I can't find the {}", font.getName());
+			}
+		}
+	}
+	
+	/**
+	 * 라이센스 적용 여부 반환 (필요시 사용)
+	 */
+	public static boolean getAppliedLicenseYn(){
+		if(com.aspose.pdf.Document.isLicensed()){
+			return true;
+		}
+		
+		return false;
+	}
+
+}
