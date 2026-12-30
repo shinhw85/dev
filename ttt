@@ -1,5 +1,4 @@
-rpm -qpR ./*.rpm | grep -v '^rpmlib' | sort -u | while read -r dep rest; do
-  rpm -q --whatprovides "$dep" >/dev/null 2>&1 && continue
-  rpm -qp --provides ./*.rpm | grep -qF "$dep" && continue
-  echo "$dep"
-done
+grep -rn "/home/ttt" /app/tomcat10 /etc/ld.so.conf /etc/ld.so.conf.d /etc/profile.d /etc/systemd/system --include="*.sh" --include="*.conf" --include="*.service" --include="*.xml" 2>/dev/null
+PID=$(pgrep -f 'instance/srm11' | head -1)
+tr '\0' '\n' < /proc/$PID/environ | grep -E "LD_LIBRARY_PATH|FONTCONFIG"
+grep /home/ttt /proc/$PID/maps | awk '{print $6}' | sort -u
