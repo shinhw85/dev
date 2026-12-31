@@ -1,128 +1,95 @@
-15:23:46.811 [main] WARN  o.s.w.c.s.AnnotationConfigWebApplicationContext [EID:] [SS-ID:] [USER-ID:] - Exception encountered during context initialization - cancelling refresh attempt: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'edocInitSettings' defined in class path resource [smartsuite/config/module/EdocConfiguration.class]: /app/JAVA/jdk-17.0.0.1/lib/libfontmanager.so: libfreetype.so.6: cannot open shared object file: No such file or directory[END]
-15:23:46.812 [main] INFO     com.zaxxer.hikari.pool.HikariPool [EID:] [SS-ID:] [USER-ID:] - HikariCP pool HikariPool-1 is shutting down.[END]
-15:23:46.823 [main] DEBUG      o.s.b.f.s.DisposableBeanAdapter [EID:] [SS-ID:] [USER-ID:] - Custom destroy method 'shutdown' on bean with name 'cxf' completed[END]
-15:23:46.825 [main] DEBUG      o.s.b.f.s.DisposableBeanAdapter [EID:] [SS-ID:] [USER-ID:] - Custom destroy method 'shutdown' on bean with name 'migrationSupport' completed[END]
-15:23:46.825 [main] INFO     o.s.s.quartz.SchedulerFactoryBean [EID:] [SS-ID:] [USER-ID:] - Shutting down Quartz Scheduler[END]
-15:23:46.825 [main] INFO       org.quartz.core.QuartzScheduler [EID:] [SS-ID:] [USER-ID:] - Scheduler defaultScheduler_$_A-A-EC2-SRM-WAS01P1798611816580 shutting down.[END]
-15:23:46.825 [main] INFO       org.quartz.core.QuartzScheduler [EID:] [SS-ID:] [USER-ID:] - Scheduler defaultScheduler_$_A-A-EC2-SRM-WAS01P1798611816580 paused.[END]
-15:23:46.825 [main] DEBUG    org.quartz.simpl.SimpleThreadPool [EID:] [SS-ID:] [USER-ID:] - Shutting down threadpool...[END]
-15:23:46.825 [main] DEBUG    org.quartz.simpl.SimpleThreadPool [EID:] [SS-ID:] [USER-ID:] - Shutdown of threadpool complete.[END]
-15:23:46.825 [main] DEBUG o.s.s.quartz.LocalDataSourceJobStore [EID:] [SS-ID:] [USER-ID:] - JobStore background threads shutdown.[END]
-15:23:46.825 [main] INFO       org.quartz.core.QuartzScheduler [EID:] [SS-ID:] [USER-ID:] - Scheduler defaultScheduler_$_A-A-EC2-SRM-WAS01P1798611816580 shutdown complete.[END]
-15:23:46.828 [main] INFO  o.s.o.j.LocalContainerEntityManagerFactoryBean [EID:] [SS-ID:] [USER-ID:] - Closing JPA EntityManagerFactory for persistence unit 'smartsuite'[END]
-15:23:46.829 [main] INFO     com.zaxxer.hikari.pool.HikariPool [EID:] [SS-ID:] [USER-ID:] - HikariCP pool HikariPool-0 is shutting down.[END]
-30-Dec-2026 15:23:46.840 SEVERE [main] org.apache.catalina.startup.HostConfig.deployDescriptor Error deploying deployment descriptor [/app/tomcat10/instance/srm11/conf/Catalina/localhost/ROOT.xml]
-        java.lang.IllegalStateException: Error starting child
-                at org.apache.catalina.core.ContainerBase.addChildInternal(ContainerBase.java:619)
-                at org.apache.catalina.core.ContainerBase.addChild(ContainerBase.java:588)
-                at org.apache.catalina.core.StandardHost.addChild(StandardHost.java:685)
-                at org.apache.catalina.startup.HostConfig.deployDescriptor(HostConfig.java:667)
-                at org.apache.catalina.startup.HostConfig$DeployDescriptor.run(HostConfig.java:1967)
-                at java.base/java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:539)
-                at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:264)
-                at org.apache.tomcat.util.threads.InlineExecutorService.execute(InlineExecutorService.java:95)
-                at java.base/java.util.concurrent.AbstractExecutorService.submit(AbstractExecutorService.java:123)
-                at org.apache.catalina.startup.HostConfig.deployDescriptors(HostConfig.java:556)
-                at org.apache.catalina.startup.HostConfig.deployApps(HostConfig.java:447)
-                at org.apache.catalina.startup.HostConfig.start(HostConfig.java:1704)
-                at org.apache.catalina.startup.HostConfig.lifecycleEvent(HostConfig.java:324)
-                at org.apache.catalina.util.LifecycleBase.fireLifecycleEvent(LifecycleBase.java:115)
-                at org.apache.catalina.util.LifecycleBase.setStateInternal(LifecycleBase.java:395)
-                at org.apache.catalina.util.LifecycleBase.setState(LifecycleBase.java:342)
-                at org.apache.catalina.core.ContainerBase.startInternal(ContainerBase.java:792)
-                at org.apache.catalina.core.StandardHost.startInternal(StandardHost.java:810)
-                at org.apache.catalina.util.LifecycleBase.start(LifecycleBase.java:170)
-                at org.apache.catalina.core.ContainerBase$StartChild.call(ContainerBase.java:1243)
-                at org.apache.catalina.core.ContainerBase$StartChild.call(ContainerBase.java:1233)
-                at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:264)
-                at org.apache.tomcat.util.threads.InlineExecutorService.execute(InlineExecutorService.java:95)
-                at java.base/java.util.concurrent.AbstractExecutorService.submit(AbstractExecutorService.java:145)
-                at org.apache.catalina.core.ContainerBase.startInternal(ContainerBase.java:765)
-                at org.apache.catalina.core.StandardEngine.startInternal(StandardEngine.java:201)
-                at org.apache.catalina.util.LifecycleBase.start(LifecycleBase.java:170)
-                at org.apache.catalina.core.StandardService.startInternal(StandardService.java:433)
-                at org.apache.catalina.util.LifecycleBase.start(LifecycleBase.java:170)
-                at org.apache.catalina.core.StandardServer.startInternal(StandardServer.java:882)
-                at org.apache.catalina.util.LifecycleBase.start(LifecycleBase.java:170)
-                at org.apache.catalina.startup.Catalina.start(Catalina.java:923)
-                at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
-                at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
-                at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
-				at java.base/java.lang.reflect.Method.invoke(Method.java:568)
-                at org.apache.catalina.startup.Bootstrap.start(Bootstrap.java:348)
-                at org.apache.catalina.startup.Bootstrap.main(Bootstrap.java:485)
-        Caused by: org.apache.catalina.LifecycleException: Failed to start component [StandardEngine[Catalina].StandardHost[localhost].StandardContext[]]
-                at org.apache.catalina.util.LifecycleBase.handleSubClassException(LifecycleBase.java:410)
-                at org.apache.catalina.util.LifecycleBase.start(LifecycleBase.java:185)
-                at org.apache.catalina.core.ContainerBase.addChildInternal(ContainerBase.java:616)
-                ... 37 more
-        Caused by: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'edocInitSettings' defined in class path resource [smartsuite/config/module/EdocConfiguration.class]: /app/JAVA/jdk-17.0.0.1/lib/libfontmanager.so: libfreetype.so.6: cannot open shared object file: No such file or directory
-                at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.initializeBean(AbstractAutowireCapableBeanFactory.java:1826)
-                at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.doCreateBean(AbstractAutowireCapableBeanFactory.java:607)
-                at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.createBean(AbstractAutowireCapableBeanFactory.java:529)
-                at org.springframework.beans.factory.support.AbstractBeanFactory.lambda$doGetBean$0(AbstractBeanFactory.java:339)
-                at org.springframework.beans.factory.support.DefaultSingletonBeanRegistry.getSingleton(DefaultSingletonBeanRegistry.java:373)
-                at org.springframework.beans.factory.support.AbstractBeanFactory.doGetBean(AbstractBeanFactory.java:337)
-                at org.springframework.beans.factory.support.AbstractBeanFactory.getBean(AbstractBeanFactory.java:202)
-                at org.springframework.beans.factory.support.DefaultListableBeanFactory.instantiateSingleton(DefaultListableBeanFactory.java:1228)
-                at org.springframework.beans.factory.support.DefaultListableBeanFactory.preInstantiateSingleton(DefaultListableBeanFactory.java:1194)
-                at org.springframework.beans.factory.support.DefaultListableBeanFactory.preInstantiateSingletons(DefaultListableBeanFactory.java:1130)
-                at org.springframework.context.support.AbstractApplicationContext.finishBeanFactoryInitialization(AbstractApplicationContext.java:990)
-                at org.springframework.context.support.AbstractApplicationContext.refresh(AbstractApplicationContext.java:627)
-                at smartsuite.WebInitializer.onStartup(WebInitializer.java:39)
-                at org.springframework.web.SpringServletContainerInitializer.onStartup(SpringServletContainerInitializer.java:171)
-                at org.apache.catalina.core.StandardContext.startInternal(StandardContext.java:4676)
-                at org.apache.catalina.util.LifecycleBase.start(LifecycleBase.java:170)
-                ... 38 more
-        Caused by: java.lang.UnsatisfiedLinkError: /app/JAVA/jdk-17.0.0.1/lib/libfontmanager.so: libfreetype.so.6: cannot open shared object file: No such file or directory
-                at java.base/jdk.internal.loader.NativeLibraries.load(Native Method)
-                at java.base/jdk.internal.loader.NativeLibraries$NativeLibraryImpl.open(NativeLibraries.java:384)
-                at java.base/jdk.internal.loader.NativeLibraries.loadLibrary(NativeLibraries.java:228)
-                at java.base/jdk.internal.loader.NativeLibraries.loadLibrary(NativeLibraries.java:170)
-                at java.base/jdk.internal.loader.NativeLibraries.findFromPaths(NativeLibraries.java:311)
-                at java.base/jdk.internal.loader.NativeLibraries.loadLibrary(NativeLibraries.java:281)
-                at java.base/java.lang.ClassLoader.loadLibrary(ClassLoader.java:2398)
-                at java.base/java.lang.Runtime.loadLibrary0(Runtime.java:818)
-                at java.base/java.lang.System.loadLibrary(System.java:2002)
-                at java.desktop/sun.font.FontManagerNativeLibrary$1.run(FontManagerNativeLibrary.java:58)
-                at java.base/java.security.AccessController.doPrivileged(AccessController.java:318)
-                at java.desktop/sun.font.FontManagerNativeLibrary.<clinit>(FontManagerNativeLibrary.java:33)
-                at java.desktop/sun.font.SunFontManager$1.run(SunFontManager.java:275)
-                at java.desktop/sun.font.SunFontManager$1.run(SunFontManager.java:273)
-                at java.base/java.security.AccessController.doPrivileged(AccessController.java:318)
-                at java.desktop/sun.font.SunFontManager.initStatic(SunFontManager.java:273)
-                at java.desktop/sun.font.SunFontManager.<clinit>(SunFontManager.java:268)
-                at java.base/java.lang.Class.forName0(Native Method)
-                at java.base/java.lang.Class.forName(Class.java:467)
-                at java.desktop/sun.font.FontManagerFactory$1.run(FontManagerFactory.java:83)
-                at java.base/java.security.AccessController.doPrivileged(AccessController.java:318)
-                at java.desktop/sun.font.FontManagerFactory.getInstance(FontManagerFactory.java:75)
-                at java.desktop/sun.java2d.SunGraphicsEnvironment.getFontManagerForSGE(SunGraphicsEnvironment.java:139)
-                at java.desktop/sun.java2d.SunGraphicsEnvironment.getAllFonts(SunGraphicsEnvironment.java:158)
-                at java.desktop/sun.java2d.HeadlessGraphicsEnvironment.getAllFonts(HeadlessGraphicsEnvironment.java:76)
-                at com.aspose.pdf.internal.l4k.l0v.lk(Unknown Source)
-                at com.aspose.pdf.internal.l4k.l0v.<init>(Unknown Source)
-                at com.aspose.pdf.internal.l4k.l0v.<init>(Unknown Source)
-                at com.aspose.pdf.internal.l4k.l0v$2.lI(Unknown Source)
-                at com.aspose.pdf.internal.l4k.l0v$2.lf(Unknown Source)
-                at com.aspose.pdf.internal.l13p.lI$1.lI(Unknown Source)
-				at com.aspose.pdf.internal.l13p.lt.lj(Unknown Source)
-                at com.aspose.pdf.internal.l13p.lI.lb(Unknown Source)
-                at com.aspose.pdf.internal.l4k.l0v.lj(Unknown Source)
-                at com.aspose.pdf.ADocument.lj(Unknown Source)
-                at com.aspose.pdf.ADocument.preSave(Unknown Source)
-                at com.aspose.pdf.ADocument.lf(Unknown Source)
-                at com.aspose.pdf.ADocument.saveInternal(Unknown Source)
-                at com.aspose.pdf.Document.saveInternal(Unknown Source)
-                at com.aspose.pdf.ADocument.l1v(Unknown Source)
-                at com.aspose.pdf.ADocument.isLicensed(Unknown Source)
-                at smartsuite.app.util.EdocInitSettings.applyAsposePdfLicense(EdocInitSettings.java:99)
-                at smartsuite.app.util.EdocInitSettings.afterPropertiesSet(EdocInitSettings.java:86)
-                at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.invokeInitMethods(AbstractAutowireCapableBeanFactory.java:1873)
-                at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.initializeBean(AbstractAutowireCapableBeanFactory.java:1822)
-                ... 53 more
-30-Dec-2026 15:23:46.844 INFO [main] org.apache.catalina.startup.HostConfig.deployDescriptor Deployment of deployment descriptor [/app/tomcat10/instance/srm11/conf/Catalina/localhost/ROOT.xml] has finished in [26,985] ms
-30-Dec-2026 15:23:46.844 INFO [main] org.apache.catalina.startup.HostConfig.deployDirectory Deploying web application directory [/app/tomcat10/instance/srm11/webapps/examples]
-
-
-
+<resultMap id="selectListArbitraryAprvLineWithDetailResultMap" type="java.util.HashMap">
+        <id column="DAPVL_UUID" property="dapvl_uuid"/>
+        <id column="DAPVL_TBL_ID" property="dapvl_tbl_id"/>
+        <id column="DAPVL_APVLLN_ID" property="dapvl_apvlln_id"/>
+        <result column="DAPVL_APVLLN_NM" property="dapvl_apvlln_nm"/>
+        <!--<result property="dflt_apvlln_yn" column="DFLT_APVLLN_YN"/>-->
+        <result column="COND_COUNT" property="cond_count"/>
+        <collection javaType="java.util.ArrayList" property="apvlln_inpvars" resultMap="selectListArbitraryApvrLineInpVarResultMap"/>
+        <collection javaType="java.util.ArrayList" property="apvr_line_details" resultMap="selectListArbitraryAprvLineDetailResultMap"/>
+    </resultMap>
+    <resultMap id="selectListArbitraryAprvLineDetailResultMap" type="java.util.HashMap">
+        <result column="DAPVL_APVR_UUID" property="dapvl_apvr_uuid"/>
+        <result column="APVR_TYP_CCD" property="apvr_typ_ccd"/>
+        <result column="APVR_JOBTIT_CCD" property="apvr_jobtit_ccd"/>
+        <result column="APVR_ID" property="apvr_id"/>
+        <result column="APVR_USR_NM" property="apvr_usr_nm"/>
+        <result column="APVR_DEPT_CD" property="apvr_dept_cd"/>
+        <result column="APVR_DEPT_NM" property="apvr_dept_nm"/>
+        <result column="APVR_SRCH_SCOP_CCD" property="apvr_srch_scop_ccd"/>
+        <result column="SORT" property="sort"/>
+        <result column="APVLLN_MOD_POSS_YN" property="apvlln_mod_poss_yn"/>
+        <result column="DAPVL_CND_AMT_RV_YN" property="dapvl_cnd_amt_rv_yn"/>
+    </resultMap>
+    <resultMap id="selectListArbitraryApvrLineInpVarResultMap" type="string">
+        <result column="PARM_KEY_VAL" property="parm_key_val"/>
+    </resultMap>
+    <select id="selectListArbitraryAprvLineWithDetail" resultMap="selectListArbitraryAprvLineWithDetailResultMap">
+    /* arbitrary-manage.selectListArbitraryAprvLineWithDetail: 전결규정 전결결재선 목록 */
+    SELECT ABAL.TEN_ID
+         , ABAL.DAPVL_UUID
+         , ABAL.DAPVL_TBL_ID
+         , ABAL.DAPVL_APVLLN_ID
+         , ABAL.DAPVL_APVLLN_NM
+         <!-- , ABAL.DFLT_APVLLN_YN -->
+         , ABAL.COND_COUNT
+         , ABAL.PARM_KEY_VAL
+         , ABLN.DAPVL_APVR_UUID
+         , ABLN.APVR_TYP_CCD
+         , ABLN.APVR_JOBTIT_CCD
+         , ABLN.APVR_SRCH_SCOP_CCD
+         , ABLN.SORT
+         , ABLN.APVLLN_MOD_POSS_YN
+         , ABLN.DAPVL_CND_AMT_RV_YN
+         , ABLN.APVR_ID
+         , ABLN.APVR_DEPT_CD
+         , ABLN.RDG_TYP_CCD
+         , CASE WHEN 'en_US' = #{g.locale} THEN USR.USR_NM_EN
+             ELSE USR.USR_NM END AS APVR_USR_NM
+         , CASE WHEN 'en_US' = #{g.locale} THEN DEPT.DEPT_NM_EN
+             ELSE DEPT.DEPT_NM END AS APVR_DEPT_NM
+      FROM (
+            SELECT AL.TEN_ID
+                 , AL.DAPVL_UUID
+                 , AL.DAPVL_TBL_ID
+                 , AL.DAPVL_APVLLN_ID
+                 , AL.DAPVL_APVLLN_NM
+                 , (SELECT COUNT(DISTINCT LC.DAPVL_LNO_UUID)
+                      FROM DAPVL_APVLLN_INPVAR LC
+                      LEFT OUTER JOIN DAPVL_CND_INPVAR DCIV
+                        ON DCIV.TEN_ID = LC.TEN_ID
+                       AND DCIV.DAPVL_CND_INPVAR_UUID = LC.DAPVL_CND_INPVAR_UUID
+                     WHERE LC.TEN_ID = AL.TEN_ID
+                       AND LC.DAPVL_UUID = AL.DAPVL_UUID
+                       AND LC.DAPVL_TBL_ID = AL.DAPVL_TBL_ID
+                       AND LC.DAPVL_APVLLN_ID = AL.DAPVL_APVLLN_ID
+                       AND DCIV.DAPVL_CND_INPVAR_CCD = 'OORG'
+                   ) AS COND_COUNT
+                 , ALIV.PARM_KEY_VAL
+              FROM DAPVL_TBL_DAPVL_APVLLN AL
+              LEFT OUTER JOIN DAPVL_APVLLN_INPVAR ALIV
+                ON ALIV.TEN_ID = AL.TEN_ID
+                AND ALIV.DAPVL_UUID = AL.DAPVL_UUID
+                AND ALIV.DAPVL_TBL_ID = AL.DAPVL_TBL_ID
+                AND ALIV.DAPVL_APVLLN_ID = AL.DAPVL_APVLLN_ID
+             WHERE AL.TEN_ID = #{g.tenant}
+               AND AL.DAPVL_UUID = #{p.dapvl_uuid}
+               AND AL.DAPVL_TBL_ID = #{p.dapvl_tbl_id}
+           ) ABAL
+      LEFT OUTER JOIN DAPVL_APVLLN_APVR ABLN
+        ON ABAL.TEN_ID = ABLN.TEN_ID
+       AND ABAL.DAPVL_UUID = ABLN.DAPVL_UUID
+       AND ABAL.DAPVL_TBL_ID = ABLN.DAPVL_TBL_ID
+       AND ABAL.DAPVL_APVLLN_ID = ABLN.DAPVL_APVLLN_ID
+      LEFT OUTER JOIN USR USR
+       ON ABLN.TEN_ID = USR.TEN_ID
+       AND ABLN.APVR_ID = USR.USR_ID
+      LEFT OUTER JOIN DEPT DEPT
+            ON ABLN.TEN_ID = DEPT.TEN_ID
+           AND ABLN.APVR_DEPT_CD = DEPT.DEPT_CD
+           AND DEPT.USE_YN ='Y'
+     ORDER
+        BY ABAL.DAPVL_TBL_ID ASC
+         , ABAL.DAPVL_APVLLN_ID ASC
+         , ABLN.SORT ASC
+    </select>
