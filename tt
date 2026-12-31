@@ -1,95 +1,25 @@
-<resultMap id="selectListArbitraryAprvLineWithDetailResultMap" type="java.util.HashMap">
-        <id column="DAPVL_UUID" property="dapvl_uuid"/>
-        <id column="DAPVL_TBL_ID" property="dapvl_tbl_id"/>
-        <id column="DAPVL_APVLLN_ID" property="dapvl_apvlln_id"/>
-        <result column="DAPVL_APVLLN_NM" property="dapvl_apvlln_nm"/>
-        <!--<result property="dflt_apvlln_yn" column="DFLT_APVLLN_YN"/>-->
-        <result column="COND_COUNT" property="cond_count"/>
-        <collection javaType="java.util.ArrayList" property="apvlln_inpvars" resultMap="selectListArbitraryApvrLineInpVarResultMap"/>
-        <collection javaType="java.util.ArrayList" property="apvr_line_details" resultMap="selectListArbitraryAprvLineDetailResultMap"/>
-    </resultMap>
-    <resultMap id="selectListArbitraryAprvLineDetailResultMap" type="java.util.HashMap">
-        <result column="DAPVL_APVR_UUID" property="dapvl_apvr_uuid"/>
-        <result column="APVR_TYP_CCD" property="apvr_typ_ccd"/>
-        <result column="APVR_JOBTIT_CCD" property="apvr_jobtit_ccd"/>
-        <result column="APVR_ID" property="apvr_id"/>
-        <result column="APVR_USR_NM" property="apvr_usr_nm"/>
-        <result column="APVR_DEPT_CD" property="apvr_dept_cd"/>
-        <result column="APVR_DEPT_NM" property="apvr_dept_nm"/>
-        <result column="APVR_SRCH_SCOP_CCD" property="apvr_srch_scop_ccd"/>
-        <result column="SORT" property="sort"/>
-        <result column="APVLLN_MOD_POSS_YN" property="apvlln_mod_poss_yn"/>
-        <result column="DAPVL_CND_AMT_RV_YN" property="dapvl_cnd_amt_rv_yn"/>
-    </resultMap>
-    <resultMap id="selectListArbitraryApvrLineInpVarResultMap" type="string">
-        <result column="PARM_KEY_VAL" property="parm_key_val"/>
-    </resultMap>
-    <select id="selectListArbitraryAprvLineWithDetail" resultMap="selectListArbitraryAprvLineWithDetailResultMap">
-    /* arbitrary-manage.selectListArbitraryAprvLineWithDetail: 전결규정 전결결재선 목록 */
-    SELECT ABAL.TEN_ID
-         , ABAL.DAPVL_UUID
-         , ABAL.DAPVL_TBL_ID
-         , ABAL.DAPVL_APVLLN_ID
-         , ABAL.DAPVL_APVLLN_NM
-         <!-- , ABAL.DFLT_APVLLN_YN -->
-         , ABAL.COND_COUNT
-         , ABAL.PARM_KEY_VAL
-         , ABLN.DAPVL_APVR_UUID
-         , ABLN.APVR_TYP_CCD
-         , ABLN.APVR_JOBTIT_CCD
-         , ABLN.APVR_SRCH_SCOP_CCD
-         , ABLN.SORT
-         , ABLN.APVLLN_MOD_POSS_YN
-         , ABLN.DAPVL_CND_AMT_RV_YN
-         , ABLN.APVR_ID
-         , ABLN.APVR_DEPT_CD
-         , ABLN.RDG_TYP_CCD
-         , CASE WHEN 'en_US' = #{g.locale} THEN USR.USR_NM_EN
-             ELSE USR.USR_NM END AS APVR_USR_NM
-         , CASE WHEN 'en_US' = #{g.locale} THEN DEPT.DEPT_NM_EN
-             ELSE DEPT.DEPT_NM END AS APVR_DEPT_NM
-      FROM (
-            SELECT AL.TEN_ID
-                 , AL.DAPVL_UUID
-                 , AL.DAPVL_TBL_ID
-                 , AL.DAPVL_APVLLN_ID
-                 , AL.DAPVL_APVLLN_NM
-                 , (SELECT COUNT(DISTINCT LC.DAPVL_LNO_UUID)
-                      FROM DAPVL_APVLLN_INPVAR LC
-                      LEFT OUTER JOIN DAPVL_CND_INPVAR DCIV
-                        ON DCIV.TEN_ID = LC.TEN_ID
-                       AND DCIV.DAPVL_CND_INPVAR_UUID = LC.DAPVL_CND_INPVAR_UUID
-                     WHERE LC.TEN_ID = AL.TEN_ID
-                       AND LC.DAPVL_UUID = AL.DAPVL_UUID
-                       AND LC.DAPVL_TBL_ID = AL.DAPVL_TBL_ID
-                       AND LC.DAPVL_APVLLN_ID = AL.DAPVL_APVLLN_ID
-                       AND DCIV.DAPVL_CND_INPVAR_CCD = 'OORG'
-                   ) AS COND_COUNT
-                 , ALIV.PARM_KEY_VAL
-              FROM DAPVL_TBL_DAPVL_APVLLN AL
-              LEFT OUTER JOIN DAPVL_APVLLN_INPVAR ALIV
-                ON ALIV.TEN_ID = AL.TEN_ID
-                AND ALIV.DAPVL_UUID = AL.DAPVL_UUID
-                AND ALIV.DAPVL_TBL_ID = AL.DAPVL_TBL_ID
-                AND ALIV.DAPVL_APVLLN_ID = AL.DAPVL_APVLLN_ID
-             WHERE AL.TEN_ID = #{g.tenant}
-               AND AL.DAPVL_UUID = #{p.dapvl_uuid}
-               AND AL.DAPVL_TBL_ID = #{p.dapvl_tbl_id}
-           ) ABAL
-      LEFT OUTER JOIN DAPVL_APVLLN_APVR ABLN
-        ON ABAL.TEN_ID = ABLN.TEN_ID
-       AND ABAL.DAPVL_UUID = ABLN.DAPVL_UUID
-       AND ABAL.DAPVL_TBL_ID = ABLN.DAPVL_TBL_ID
-       AND ABAL.DAPVL_APVLLN_ID = ABLN.DAPVL_APVLLN_ID
-      LEFT OUTER JOIN USR USR
-       ON ABLN.TEN_ID = USR.TEN_ID
-       AND ABLN.APVR_ID = USR.USR_ID
-      LEFT OUTER JOIN DEPT DEPT
-            ON ABLN.TEN_ID = DEPT.TEN_ID
-           AND ABLN.APVR_DEPT_CD = DEPT.DEPT_CD
-           AND DEPT.USE_YN ='Y'
-     ORDER
-        BY ABAL.DAPVL_TBL_ID ASC
-         , ABAL.DAPVL_APVLLN_ID ASC
-         , ABLN.SORT ASC
-    </select>
+private void collect(Object node, Set<String> keys,
+                     List<Map<String, Object>> maps,
+                     List<String> fields,
+                     List<String> values) {
+    if (node instanceof List<?> list) {
+        for (Object item : list) {
+            collect(item, keys, maps, fields, values);
+        }
+    } else if (node instanceof Map<?, ?> raw) {
+        @SuppressWarnings("unchecked")
+        Map<String, Object> map = (Map<String, Object>) raw;
+
+        for (Map.Entry<String, Object> e : map.entrySet()) {
+            Object v = e.getValue();
+            if (v instanceof List<?> || v instanceof Map<?, ?>) {
+                collect(v, keys, maps, fields, values);
+            } else if (keys.contains(e.getKey())
+                    && v instanceof String s && isEncrypted(s)) {
+                maps.add(map);
+                fields.add(e.getKey());
+                values.add(s);
+            }
+        }
+    }
+}
